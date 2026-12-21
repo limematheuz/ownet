@@ -1,0 +1,205 @@
+---
+import { BUSINESS, COVERAGE_ZONES } from "@/data/business";
+import { LOCALE_META, LOCALES, type Dictionary, type Locale } from "@/i18n";
+
+interface Props {
+  dict: Dictionary;
+  locale: Locale;
+  title?: string;
+  description?: string;
+  keywords?: string;
+  canonicalPath?: string;
+  includeFaqSchema?: boolean;
+  extraSchema?: Record<string, unknown>[];
+  noindex?: boolean;
+}
+
+const {
+  dict,
+  locale,
+  title = dict.seo.title,
+  description = dict.seo.description,
+  keywords = dict.seo.keywords,
+  canonicalPath,
+  includeFaqSchema = true,
+  extraSchema = [],
+  noindex = false,
+} = Astro.props;
+
+const resolvedPath = canonicalPath ?? Astro.url.pathname;
+const canonicalUrl = new URL(resolvedPath, BUSINESS.siteUrl).href;
+const isHome = LOCALES.some((l) => LOCALE_META[l].path === resolvedPath);
+
+const localBusinessSchema = {
+  "@context": "https://schema.org",
+  "@type": ["CleaningService", "LocalBusiness", "HomeAndConstructionBusiness"],
+  "@id": `${BUSINESS.siteUrl}/#organization`,
+  name: BUSINESS.name,
+  legalName: BUSINESS.legalName,
+  url: BUSINESS.siteUrl,
+  logo: `${BUSINESS.siteUrl}/favicon.svg`,
+  image: `${BUSINESS.siteUrl}/images/ba-coastal-after.jpg`,
+  description,
+  telephone: BUSINESS.phoneDisplay,
+  email: BUSINESS.email,
+  sameAs: [BUSINESS.instagramUrl, BUSINESS.googleMapsUrl],
+  priceRange: "€€",
+  openingHours: BUSINESS.openingHoursSchema,
+  openingHoursSpecification: [
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ],
+      opens: "09:00",
+      closes: "18:00",
+    },
+  ],
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: BUSINESS.hq.addressStreet,
+    addressLocality: BUSINESS.hq.town,
+    postalCode: BUSINESS.hq.postalCode,
+    addressRegion: BUSINESS.hq.province,
+    addressCountry: BUSINESS.hq.country,
+  },
+  geo: {
+    "@type": "GeoCoordinates",
+    latitude: BUSINESS.hq.lat,
+    longitude: BUSINESS.hq.lng,
+  },
+  areaServed: [
+    ...COVERAGE_ZONES.map((z) => ({
+      "@type": "City",
+      name: z.name,
+    })),
+    { "@type": "AdministrativeArea", name: "Alt Empordà" },
+    { "@type": "AdministrativeArea", name: "Baix Empordà" },
+    { "@type": "AdministrativeArea", name: "Costa Brava" },
+    { "@type": "AdministrativeArea", name: "Girona" },
+  ],
+  availableLanguage: ["es", "ca"],
+  aggregateRating: {
+    "@type": "AggregateRating",
+    ratingValue: BUSINESS.stats.rating,
+    reviewCount: String(BUSINESS.stats.reviewCount),
+    bestRating: "5",
+    worstRating: "1",
+  },
+  hasOfferCatalog: {
+    "@type": "OfferCatalog",
+    name: dict.servicesSection.title,
+    itemListElement: dict.servicesSection.items.map((service) => ({
+      "@type": "Offer",
+      itemOffered: {
+        "@type": "Service",
+        name: service.title,
+        description: service.shortDesc,
+        areaServed: "L'Escala, Alt Empordà, Costa Brava, Girona",
+      },
+    })),
+  },
+};
+
+const schemas: Record<string, unknown>[] = noindex
+  ? []
+  : [localBusinessSchema, ...extraSchema];
+
+if (!noindex && includeFaqSchema && dict.faqSection.items.length > 0) {
+  schemas.push({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: dict.faqSection.items.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: faq.answer,
+      },
+    })),
+  });
+}
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title}</title>
+<meta name="description" content={description} />
+<meta name="keywords" content={keywords} />
+<meta name="author" content="Ownet Servicios de Limpieza" />
+<meta
+  name="robots"
+  content={
+    noindex
+      ? "noindex, nofollow"
+      : "index, follow, max-image-preview:large, max-snippet:-1"
+  }
+/>
+<meta name="geo.region" content="ES-GI" />
+<meta name="geo.placename" content="L'Escala, Girona, Costa Brava" />
+<meta name="geo.position" content={`${BUSINESS.hq.lat};${BUSINESS.hq.lng}`} />
+<meta name="ICBM" content={`${BUSINESS.hq.lat}, ${BUSINESS.hq.lng}`} />
+
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+{!noindex && <link rel="canonical" href={canonicalUrl} />}
+
+{
+  !noindex &&
+    isHome &&
+    LOCALES.map((loc) => (
+      <link
+        rel="alternate"
+        hreflang={LOCALE_META[loc].hreflang}
+        href={new URL(LOCALE_META[loc].path, BUSINESS.siteUrl).href}
+      />
+    ))
+}
+{
+  !noindex && isHome && (
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href={new URL("/", BUSINESS.siteUrl).href}
+    />
+  )
+}
+
+<!-- Open Graph / Social -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Ownet" />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonicalUrl} />
+<meta property="og:locale" content={dict.ogLocale} />
+<meta
+  property="og:image"
+  content={new URL("/images/ba-coastal-after.jpg", BUSINESS.siteUrl).href}
+/>
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta
+  name="twitter:image"
+  content={new URL("/images/ba-coastal-after.jpg", BUSINESS.siteUrl).href}
+/>
+
+<!-- Typography: Bricolage Grotesque + Plus Jakarta Sans + JetBrains Mono -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+  rel="stylesheet"
+/>
+
+{
+  schemas.length > 0 && (
+    <script type="application/ld+json" set:html={JSON.stringify(schemas)} />
+  )
+}

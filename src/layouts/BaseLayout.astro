@@ -1,0 +1,86 @@
+---
+import "@/styles/globals.css";
+import SeoHead from "@/components/seo/SeoHead.astro";
+import { IntroSplash } from "@/components/sections/IntroSplash";
+import { Navbar } from "@/components/sections/Navbar";
+import { Footer } from "@/components/sections/Footer";
+import { FloatingDock } from "@/components/ui/dock";
+import type { Dictionary, Locale } from "@/i18n";
+
+interface Props {
+  dict: Dictionary;
+  locale: Locale;
+  title?: string;
+  description?: string;
+  keywords?: string;
+  canonicalPath?: string;
+  includeFaqSchema?: boolean;
+  extraSchema?: Record<string, unknown>[];
+  showIntro?: boolean;
+  homePrefix?: string;
+  noindex?: boolean;
+}
+
+const {
+  dict,
+  locale,
+  title,
+  description,
+  keywords,
+  canonicalPath,
+  includeFaqSchema = true,
+  extraSchema = [],
+  showIntro = true,
+  homePrefix = "",
+  noindex = false,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <SeoHead
+      dict={dict}
+      locale={locale}
+      title={title}
+      description={description}
+      keywords={keywords}
+      canonicalPath={canonicalPath}
+      includeFaqSchema={includeFaqSchema}
+      extraSchema={extraSchema}
+      noindex={noindex}
+    />
+  </head>
+  <body>
+    <a
+      href="#main-content"
+      class="visually-hidden fixed top-3 left-3 z-50 rounded-full bg-wise-bright px-4 py-2 font-bold text-wise-forest shadow-md"
+    >
+      {dict.nav.skipToContent}
+    </a>
+
+    {showIntro && <IntroSplash client:load copy={dict.intro} />}
+
+    <Navbar
+      client:load
+      dict={dict}
+      locale={locale}
+      homePrefix={homePrefix}
+    />
+
+    <main id="main-content">
+      <slot />
+    </main>
+
+    <Footer dict={dict} locale={locale} />
+
+    {!noindex && (
+      <FloatingDock
+        client:idle
+        labels={dict.dock}
+        locale={locale}
+        homePrefix={homePrefix}
+      />
+    )}
+  </body>
+</html>

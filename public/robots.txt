@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://www.ownet.es/sitemap-index.xml
+Host: https://www.ownet.es

@@ -1,0 +1,20 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { AdminDashboard } from "@/components/admin/AdminDashboard";
+import { getDictionary } from "@/i18n";
+
+const dict = getDictionary("es");
+---
+
+<BaseLayout
+  dict={dict}
+  locale="es"
+  title="Panel de Administración | Ownet"
+  description="Gestión privada de fotos WebP y moderación de reseñas para Ownet."
+  showIntro={false}
+  homePrefix="/"
+  noindex={true}
+  includeFaqSchema={false}
+>
+  <AdminDashboard client:load dict={dict} />
+</BaseLayout>

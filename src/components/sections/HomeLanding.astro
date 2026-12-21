@@ -1,0 +1,32 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { HeroSection } from "@/components/sections/HeroSection";
+import { ServicesSection } from "@/components/sections/ServicesSection";
+import { BeforeAfterSection } from "@/components/sections/BeforeAfterSection";
+import { GallerySection } from "@/components/sections/GallerySection";
+import { ProcessSection } from "@/components/sections/ProcessSection";
+import { ZonesMapSection } from "@/components/sections/ZonesMapSection";
+import { ReviewsSection } from "@/components/sections/ReviewsSection";
+import { FaqSection } from "@/components/sections/FaqSection";
+import { BookingSection } from "@/components/sections/BookingSection";
+import { getDictionary, type Locale } from "@/i18n";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = getDictionary(locale);
+---
+
+<BaseLayout dict={dict} locale={locale}>
+  <HeroSection client:load dict={dict} />
+  <ServicesSection client:visible dict={dict} />
+  <BeforeAfterSection client:visible dict={dict} />
+  <GallerySection client:visible dict={dict} />
+  <ProcessSection client:visible dict={dict} />
+  <ZonesMapSection client:visible dict={dict} />
+  <ReviewsSection client:visible dict={dict} />
+  <FaqSection dict={dict} />
+  <BookingSection client:visible dict={dict} />
+</BaseLayout>
