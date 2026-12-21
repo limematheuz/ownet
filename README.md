@@ -38,3 +38,4 @@ pnpm build    # Generación estática SSG + sitemap-index.xml
 pnpm preview  # Previsualización de producción
 ```
 # ownet
+# owet
