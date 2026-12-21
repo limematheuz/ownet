@@ -3,12 +3,12 @@ import type { ClientReviewItem } from "@/i18n/types";
 import { cn } from "@/lib/utils";
 
 const avatarPastels = [
-  "bg-pastel-sage/85",
-  "bg-pastel-rose/85",
-  "bg-pastel-amber/85",
-  "bg-pastel-coral/85",
-  "bg-pastel-olive/85",
-  "bg-pastel-taupe/85",
+  "bg-[#D6EAD0]",
+  "bg-[#CFE3D8]",
+  "bg-[#E1ECC4]",
+  "bg-[#E5E2D7]",
+  "bg-[#DCE6D5]",
+  "bg-wise-bright/45",
 ] as const;
 
 function GoogleGMark() {

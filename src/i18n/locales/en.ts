@@ -52,13 +52,13 @@ export const en: Dictionary = {
       "Already worked with us? Add your review directly from the website",
   },
   hero: {
-    eyebrow: "Professional Cleaning Company in L'Escala, Alt Empordà & Costa Brava",
+    eyebrow: "Cleaning · L'Escala",
     locationChipLabel: "Based at Carrer de Naintré, L'Escala",
     headlinePart1: "What",
     headlineAccent: "cleaning",
     headlinePart2: "service does your property need?",
     subtitle:
-      "Holiday rentals, homes, offices, windows, and post-renovation cleaning. Tourist turnovers in L'Escala, Sant Martí d'Empúries, Torroella de Montgrí, and Sant Pere Pescador. Post-build cleaning also in Roses, Empuriabrava, Castelló, Figueres, and Girona.",
+      "Holiday rentals, homes, shops, and glass in L'Escala, Sant Martí, Torroella, and Sant Pere Pescador. Post-renovation cleaning also in Roses, Empuriabrava, Castelló, Figueres, and Girona.",
     primaryCta: "Book visit or free quote",
     secondaryCta: "Explore Before & After",
     emailHint: "Free on-site visit · 24h response",

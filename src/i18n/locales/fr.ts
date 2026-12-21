@@ -52,13 +52,13 @@ export const fr: Dictionary = {
       "Vous connaissez déjà notre travail ? Ajoutez votre avis depuis le site",
   },
   hero: {
-    eyebrow: "Entreprise de nettoyage à L'Escala, Alt Empordà & Costa Brava",
+    eyebrow: "Nettoyage · L'Escala",
     locationChipLabel: "Siège à Carrer de Naintré, L'Escala",
     headlinePart1: "De quel service de",
     headlineAccent: "nettoyage",
     headlinePart2: "votre bien a-t-il besoin ?",
     subtitle:
-      "Locations saisonnières, maisons, bureaux, vitres et fins de chantier. Rotations touristiques à L'Escala, Sant Martí d'Empúries, Torroella de Montgrí et Sant Pere Pescador. Fin de chantier aussi à Roses, Empuriabrava, Castelló, Figueres et Girona.",
+      "Locations saisonnières, maisons, locaux et vitres à L'Escala, Sant Martí, Torroella et Sant Pere Pescador. Fin de chantier aussi à Roses, Empuriabrava, Castelló, Figueres et Girona.",
     primaryCta: "Réserver ou demander un devis",
     secondaryCta: "Voir l'Avant / Après",
     emailHint: "Visite préalable gratuite · Réponse en 24h",

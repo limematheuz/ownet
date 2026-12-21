@@ -192,7 +192,60 @@ create policy "Authenticated delete from ownet-photos"
   );
 
 -- -----------------------------------------------------------------------------
--- 4. Grant Admin Role to Ownet Admin User (run after creating user in Auth)
+-- 4. Before/After Showcase Cases (editable from /admin with WebP upload)
+-- -----------------------------------------------------------------------------
+create table if not exists public.before_after_cases (
+  case_id text primary key check (case_id in ('coastal', 'obra', 'turistico')),
+  before_image_url text not null,
+  before_storage_path text,
+  after_image_url text not null,
+  after_storage_path text,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.before_after_cases enable row level security;
+
+grant select on table public.before_after_cases to anon;
+grant select, insert, update, delete on table public.before_after_cases to authenticated;
+
+drop policy if exists "Public can view before_after_cases" on public.before_after_cases;
+create policy "Public can view before_after_cases"
+  on public.before_after_cases
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Authenticated admins can insert before_after_cases" on public.before_after_cases;
+create policy "Authenticated admins can insert before_after_cases"
+  on public.before_after_cases
+  for insert
+  to authenticated
+  with check ((((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+
+drop policy if exists "Authenticated admins can update before_after_cases" on public.before_after_cases;
+create policy "Authenticated admins can update before_after_cases"
+  on public.before_after_cases
+  for update
+  to authenticated
+  using ((((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'))
+  with check ((((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+
+drop policy if exists "Authenticated admins can delete before_after_cases" on public.before_after_cases;
+create policy "Authenticated admins can delete before_after_cases"
+  on public.before_after_cases
+  for delete
+  to authenticated
+  using ((((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'admin'));
+
+insert into public.before_after_cases (case_id, before_image_url, after_image_url)
+values
+  ('coastal', '/images/ba-coastal-before.jpg', '/images/ba-coastal-after.jpg'),
+  ('obra', '/images/ba-obra-before.jpg', '/images/ba-obra-after.jpg'),
+  ('turistico', '/images/ba-turistico-before.jpg', '/images/ba-turistico-after.jpg')
+on conflict (case_id) do nothing;
+
+-- -----------------------------------------------------------------------------
+-- 5. Grant Admin Role to Ownet Admin User (run after creating user in Auth)
 -- -----------------------------------------------------------------------------
 -- UPDATE auth.users
 -- SET raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb

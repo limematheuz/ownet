@@ -24,13 +24,22 @@
   --color-border-ink: #163300;
   --color-border-subtle: #d4cfc3;
 
-  /* Curated Category Card Pastels */
-  --color-pastel-sage: #c5d8b5;
-  --color-pastel-rose: #eabcc3;
-  --color-pastel-amber: #f3c668;
-  --color-pastel-taupe: #d5c5b4;
-  --color-pastel-coral: #f2b29d;
-  --color-pastel-olive: #e4e296;
+  /* Botanical Green, Eucalyptus & Warm Limestone Accents (zero pink/coral/yellow) */
+  --color-pastel-sage: #d6ead0;
+  --color-pastel-mint: #cfe3d8;
+  --color-pastel-moss: #dce6d5;
+  --color-pastel-olive: #e1ecc4;
+  --color-pastel-stone: #e5e2d7;
+  --color-pastel-rose: #d6ead0;
+  --color-pastel-amber: #dce6d5;
+  --color-pastel-taupe: #e5e2d7;
+  --color-pastel-coral: #cfe3d8;
+
+  /* Muted Organic Terracotta-Umber Alert Tones (replaces harsh pink/neon red) */
+  --color-alert: #7c3a21;
+  --color-alert-hover: #642d18;
+  --color-alert-soft: #f2ebe4;
+  --color-alert-border: #c49a84;
 
   /* Animations */
   --animate-scroll-left: ownet-scroll-left 42s linear infinite;
@@ -158,8 +167,8 @@ body {
 
 /* Non-intrusive user-invalid validation styling */
 .ownet-input:user-invalid {
-  border-color: #b91c1c;
-  background-color: #fef2f2;
+  border-color: #7c3a21;
+  background-color: #f2ebe4;
 }
 
 /* Native dialog modal backdrop & entry */

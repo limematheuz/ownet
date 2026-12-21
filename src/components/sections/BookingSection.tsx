@@ -252,7 +252,7 @@ export function BookingSection({
                 className="ownet-card flex items-center justify-between gap-3 rounded-2xl bg-surface p-4 transition-transform hover:-translate-y-0.5"
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-pastel-amber/80 text-wise-forest">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#DCECD2] text-wise-forest">
                     <Phone className="size-5" aria-hidden="true" />
                   </span>
                   <div>
@@ -277,7 +277,7 @@ export function BookingSection({
                 className="ownet-card flex items-center justify-between gap-3 rounded-2xl bg-surface p-4 transition-transform hover:-translate-y-0.5"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-pastel-rose/80 text-wise-forest">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#E1ECC4] text-wise-forest">
                     <InstagramIcon className="size-5" />
                   </span>
                   <div className="min-w-0">
@@ -391,7 +391,7 @@ export function BookingSection({
               </fieldset>
 
               {showZoneWarning && (
-                <div className="flex items-start gap-2.5 rounded-2xl bg-pastel-amber/40 p-3.5 text-xs leading-relaxed font-semibold text-wise-forest">
+                <div className="flex items-start gap-2.5 rounded-2xl border border-wise-moss/25 bg-[#E2ECE6] p-3.5 text-xs leading-relaxed font-semibold text-wise-forest">
                   <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <span>{dict.bookingSection.zoneRestrictionAlert}</span>
                 </div>
@@ -406,7 +406,7 @@ export function BookingSection({
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor={`${idPrefix}-name`}>
                       {dict.bookingSection.form.nameLabel}{" "}
-                      <span aria-hidden="true" className="text-red-700">
+                      <span aria-hidden="true" className="text-wise-moss">
                         *
                       </span>
                     </Label>
@@ -435,7 +435,7 @@ export function BookingSection({
                     {errors.name && (
                       <p
                         id={`${idPrefix}-name-err`}
-                        className="text-xs font-semibold text-red-700"
+                        className="text-xs font-semibold text-alert"
                       >
                         {errors.name}
                       </p>
@@ -445,7 +445,7 @@ export function BookingSection({
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor={`${idPrefix}-email`}>
                       {dict.bookingSection.form.emailLabel}{" "}
-                      <span aria-hidden="true" className="text-red-700">
+                      <span aria-hidden="true" className="text-wise-moss">
                         *
                       </span>
                     </Label>
@@ -478,7 +478,7 @@ export function BookingSection({
                     {errors.email && (
                       <p
                         id={`${idPrefix}-email-err`}
-                        className="text-xs font-semibold text-red-700"
+                        className="text-xs font-semibold text-alert"
                       >
                         {errors.email}
                       </p>
@@ -488,7 +488,7 @@ export function BookingSection({
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor={`${idPrefix}-phone`}>
                       {dict.bookingSection.form.phoneLabel}{" "}
-                      <span aria-hidden="true" className="text-red-700">
+                      <span aria-hidden="true" className="text-wise-moss">
                         *
                       </span>
                     </Label>
@@ -519,7 +519,7 @@ export function BookingSection({
                     {errors.phone && (
                       <p
                         id={`${idPrefix}-phone-err`}
-                        className="text-xs font-semibold text-red-700"
+                        className="text-xs font-semibold text-alert"
                       >
                         {errors.phone}
                       </p>
@@ -674,7 +674,7 @@ export function BookingSection({
                 )}
 
                 {status === "fallback" && (
-                  <div className="rounded-2xl bg-pastel-amber/50 p-4 text-wise-forest">
+                  <div className="rounded-2xl border border-wise-moss/25 bg-[#E2ECE6] p-4 text-wise-forest">
                     <p className="font-display text-base font-bold">
                       {dict.bookingSection.form.errorTitle}
                     </p>

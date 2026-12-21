@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import { BeforeAfterSlider } from "@/components/ui/before-after-slider";
 import { BUSINESS } from "@/data/business";
+import {
+  fetchBeforeAfterMedia,
+  type BeforeAfterCaseId,
+  type BeforeAfterMediaRecord,
+} from "@/lib/supabase";
 import type { Dictionary } from "@/i18n/types";
 import { cn } from "@/lib/utils";
 
@@ -24,9 +29,23 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
  */
 export function BeforeAfterSection({ dict }: { dict: Dictionary }) {
   const [activeIdx, setActiveIdx] = useState(0);
+  const [mediaMap, setMediaMap] = useState<
+    Partial<Record<BeforeAfterCaseId, BeforeAfterMediaRecord>>
+  >({});
   const sectionRef = useRef<HTMLElement | null>(null);
   const currentCase =
     dict.beforeAfterSection.cases[activeIdx] ?? dict.beforeAfterSection.cases[0];
+
+  useEffect(() => {
+    let active = true;
+    fetchBeforeAfterMedia().then((rows) => {
+      if (!active) return;
+      setMediaMap(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useGSAP(
     () => {
@@ -115,8 +134,14 @@ export function BeforeAfterSection({ dict }: { dict: Dictionary }) {
             <div className="ba-reveal flex flex-col gap-3 lg:col-span-7">
               <BeforeAfterSlider
                 key={currentCase.id}
-                beforeImg={currentCase.beforeImg}
-                afterImg={currentCase.afterImg}
+                beforeImg={
+                  mediaMap[currentCase.id]?.before_image_url ??
+                  currentCase.beforeImg
+                }
+                afterImg={
+                  mediaMap[currentCase.id]?.after_image_url ??
+                  currentCase.afterImg
+                }
                 beforeAlt={currentCase.beforeAlt}
                 afterAlt={currentCase.afterAlt}
                 beforeLabel={currentCase.beforeLabel}
@@ -209,7 +234,7 @@ export function BeforeAfterSection({ dict }: { dict: Dictionary }) {
                   </p>
                 </div>
 
-                <div className="ba-metric-tile ownet-card rounded-[20px] bg-pastel-amber/75 p-4 text-wise-forest">
+                <div className="ba-metric-tile ownet-card rounded-[20px] border border-wise-forest/12 bg-[#DCECD2] p-4 text-wise-forest">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-base font-bold sm:text-lg">
                       09:00–18h

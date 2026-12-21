@@ -126,24 +126,6 @@ export function ReviewsSection({ dict }: { dict: Dictionary }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="ownet-card inline-flex items-center gap-3 rounded-2xl bg-surface px-4 py-2.5">
-              <span className="font-display text-2xl font-extrabold text-wise-forest">
-                {BUSINESS.stats.rating}/5
-              </span>
-              <div className="text-xs leading-tight font-semibold text-muted">
-                <div className="flex items-center gap-0.5 text-wise-forest">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star
-                      key={i}
-                      className="size-3.5 fill-wise-forest"
-                      aria-hidden="true"
-                    />
-                  ))}
-                </div>
-                <span>Google Maps · Ownet</span>
-              </div>
-            </div>
-
             <button
               type="button"
               onClick={openModal}
@@ -304,7 +286,7 @@ export function ReviewsSection({ dict }: { dict: Dictionary }) {
                   "rounded-2xl p-3.5 text-xs leading-relaxed font-semibold",
                   feedback.type === "success"
                     ? "bg-wise-bright/45 text-wise-forest"
-                    : "bg-red-50 text-red-700"
+                    : "border border-alert-border/50 bg-alert-soft text-alert"
                 )}
               >
                 {feedback.text}

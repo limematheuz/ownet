@@ -52,13 +52,13 @@ export const es: Dictionary = {
       "¿Ya conoces nuestro trabajo? Añade tu reseña directamente desde la web",
   },
   hero: {
-    eyebrow: "Empresa de limpieza en L'Escala, Alt Empordà y Costa Brava",
+    eyebrow: "Limpieza · L'Escala",
     locationChipLabel: "Sede en Carrer de Naintré, L'Escala",
     headlinePart1: "¿Qué servicio de",
     headlineAccent: "limpieza",
     headlinePart2: "necesita tu espacio hoy?",
     subtitle:
-      "Cuidamos apartamentos turísticos, segundas residencias, hogares, locales y finales de obra en L'Escala y alrededores. Realizamos cambios turísticos en L'Escala, Sant Martí d'Empúries, Torroella de Montgrí y Sant Pere Pescador, y fin de obra en Roses, Empuriabrava, Castelló, Figueres y Girona.",
+      "Apartamentos turísticos, hogares, locales y cristales en L'Escala, Sant Martí, Torroella y Sant Pere Pescador. Limpieza final de obra también en Roses, Empuriabrava, Castelló, Figueres y Girona.",
     primaryCta: "Reservar cita o presupuesto",
     secondaryCta: "Ver resultados reales",
     emailHint: "Visita previa gratuita · Respuesta en 24h",

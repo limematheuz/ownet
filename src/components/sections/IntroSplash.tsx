@@ -1,26 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { OwnetLogo } from "@/components/ui/logo";
+import { OwnetMark, OwnetWordmark } from "@/components/ui/logo";
 import type { Dictionary } from "@/i18n/types";
 
 gsap.registerPlugin(useGSAP);
 
-const SESSION_KEY = "ownet_intro_seen_v3";
+const SESSION_KEY = "ownet_intro_seen_v4";
 
 /**
- * Opening Brand Animation ("animación al principio al abrir"):
- * - Liquid Wise-bright (#9FE870) droplet fill + horizontal squeegee wipe across a Wise-forest (#163300) split curtain
- * - Non-blocking for SEO crawlers (renders as fixed overlay that unmounts cleanly; underlying SSR HTML is 100% present)
- * - Remembers session & respects prefers-reduced-motion
+ * Botanical Droplet Bloom & Circular Iris Reveal Opening Animation:
+ * - Single forest-green backdrop with subtle radial lime glow
+ * - Orbital SVG stroke ring draws around the blooming Ownet mark
+ * - Masked OWNET wordmark rises crisply beneath
+ * - Exits with a circular iris clip-path contracting toward the top navbar logo
  */
 export function IntroSplash({ copy }: { copy: Dictionary["intro"] }) {
   const [visible, setVisible] = useState(true);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const topPanelRef = useRef<HTMLDivElement | null>(null);
-  const bottomPanelRef = useRef<HTMLDivElement | null>(null);
-  const squeegeeRef = useRef<HTMLDivElement | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
+  const ringRef = useRef<SVGCircleElement | null>(null);
+  const markRef = useRef<HTMLDivElement | null>(null);
+  const wordRef = useRef<HTMLDivElement | null>(null);
+  const metaRef = useRef<HTMLParagraphElement | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -50,36 +51,44 @@ export function IntroSplash({ copy }: { copy: Dictionary["intro"] }) {
         },
       });
 
+      gsap.set(rootRef.current, { clipPath: "circle(150% at 50% 50%)" });
+
       tl.fromTo(
-        contentRef.current,
-        { y: 18, opacity: 0, scale: 0.95 },
-        { y: 0, opacity: 1, scale: 1, duration: 0.42, ease: "power3.out" }
+        markRef.current,
+        { scale: 0.76, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.48, ease: "back.out(1.6)" }
       )
         .fromTo(
-          squeegeeRef.current,
-          { scaleX: 0, transformOrigin: "left center" },
-          { scaleX: 1, duration: 0.44, ease: "expo.inOut" },
-          "-=0.18"
+          ringRef.current,
+          { strokeDashoffset: 290 },
+          { strokeDashoffset: 0, duration: 0.62, ease: "power2.inOut" },
+          "-=0.42"
+        )
+        .fromTo(
+          wordRef.current,
+          { yPercent: 118, opacity: 0 },
+          { yPercent: 0, opacity: 1, duration: 0.4, ease: "power3.out" },
+          "-=0.38"
+        )
+        .fromTo(
+          metaRef.current,
+          { y: 8, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.3, ease: "power2.out" },
+          "-=0.22"
         )
         .to(
-          contentRef.current,
-          { y: -12, opacity: 0, duration: 0.24, ease: "power2.in" },
-          "+=0.06"
+          [markRef.current, wordRef.current, metaRef.current],
+          { opacity: 0, scale: 0.94, duration: 0.22, ease: "power2.in" },
+          "+=0.14"
         )
         .to(
-          squeegeeRef.current,
-          { opacity: 0, duration: 0.18 },
-          "<"
-        )
-        .to(
-          topPanelRef.current,
-          { yPercent: -103, duration: 0.56, ease: "expo.inOut" },
+          rootRef.current,
+          {
+            clipPath: "circle(0% at 50% 6%)",
+            duration: 0.58,
+            ease: "expo.inOut",
+          },
           "-=0.06"
-        )
-        .to(
-          bottomPanelRef.current,
-          { yPercent: 103, duration: 0.56, ease: "expo.inOut" },
-          "<"
         );
     },
     { dependencies: [visible], scope: rootRef }
@@ -100,48 +109,69 @@ export function IntroSplash({ copy }: { copy: Dictionary["intro"] }) {
     <div
       ref={rootRef}
       aria-label="Ownet intro"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-wise-forest will-change-[clip-path]"
     >
-      {/* Top & Bottom Wise Forest Shutters */}
+      {/* Subtle radial botanical glow */}
       <div
-        ref={topPanelRef}
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-1/2 bg-wise-forest will-change-transform"
-      />
-      <div
-        ref={bottomPanelRef}
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-1/2 bg-wise-forest will-change-transform"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,rgba(159,232,112,0.18),transparent_56%)]"
       />
 
-      {/* Horizontal Wise-Lime Squeegee Wipe Line */}
-      <div
-        ref={squeegeeRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-1/2 z-10 h-[3px] -translate-y-1/2 bg-wise-bright shadow-[0_0_24px_#9FE870] will-change-transform"
-      />
+      {/* Center Stage (open, borderless) */}
+      <div className="relative z-10 flex flex-col items-center gap-5 px-6 text-center text-white">
+        <div className="relative flex size-28 items-center justify-center sm:size-32">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 100 100"
+            className="absolute inset-0 size-full -rotate-90"
+            fill="none"
+          >
+            <circle
+              cx="50"
+              cy="50"
+              r="46"
+              stroke="#FFFFFF"
+              strokeOpacity="0.14"
+              strokeWidth="1.5"
+            />
+            <circle
+              ref={ringRef}
+              cx="50"
+              cy="50"
+              r="46"
+              stroke="#9FE870"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeDasharray="290"
+              strokeDashoffset="290"
+            />
+          </svg>
 
-      {/* Center Animated Brand Emblem */}
-      <div
-        ref={contentRef}
-        className="relative z-20 flex flex-col items-center gap-3 px-6 text-center text-white"
-      >
-        <div className="flex flex-col items-center gap-3 rounded-3xl border-[1.5px] border-wise-bright/40 bg-white/6 px-8 py-6 backdrop-blur-xs">
-          <OwnetLogo variant="vertical" inverted />
-          <p className="font-mono text-[11px] font-bold tracking-wider text-wise-bright uppercase">
+          <div ref={markRef} className="flex items-center justify-center">
+            <OwnetMark tone="white" className="h-14 w-auto sm:h-16" />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="overflow-hidden py-0.5">
+            <div ref={wordRef}>
+              <OwnetWordmark tone="white" className="mx-auto h-5 w-auto sm:h-6" />
+            </div>
+          </div>
+
+          <p
+            ref={metaRef}
+            className="font-mono text-[11px] font-semibold tracking-[0.18em] text-wise-bright uppercase"
+          >
             {copy.location}
           </p>
         </div>
-
-        <p className="max-w-sm text-sm font-medium text-white/85">
-          {copy.tagline}
-        </p>
       </div>
 
       <button
         type="button"
         onClick={handleSkip}
-        className="absolute right-4 bottom-5 z-30 cursor-pointer rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 font-mono text-xs font-bold text-white/90 transition-colors hover:bg-wise-bright hover:text-wise-forest"
+        className="absolute right-4 bottom-5 z-20 cursor-pointer rounded-full border border-white/22 bg-white/10 px-3.5 py-1.5 font-mono text-xs font-semibold text-white/90 transition-colors hover:bg-wise-bright hover:text-wise-forest"
       >
         {copy.skip}
       </button>

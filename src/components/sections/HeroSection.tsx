@@ -8,10 +8,8 @@ import {
   Check,
   Clock,
   Info,
-  MapPin,
   PackageCheck,
   Sparkles,
-  Star,
 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,9 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { HeroShowcaseArtwork } from "@/components/ui/logo";
 import {
-  BUSINESS,
   COVERAGE_ZONES,
   SERVICE_META,
   isZoneFinDeObraOnly,
@@ -34,16 +30,9 @@ import { cn } from "@/lib/utils";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-const miniPastelMap: Record<ServiceId, string> = {
-  turisticos: "bg-pastel-sage/75",
-  hogares: "bg-pastel-rose/70",
-  oficinas: "bg-pastel-taupe/70",
-  "fin-de-obra": "bg-pastel-coral/70",
-  cristales: "bg-pastel-olive/70",
-};
-
 /**
- * Clean Modern Split Hero (non-brutalist) + Redesigned Mediterranean Showcase Block + Geographic Quick-Booker Rules
+ * Full-Viewport Split Hero (100svh) with cleaning background photo
+ * and strictly white + forest/lime green palette (no pastel rainbow).
  */
 export function HeroSection({ dict }: { dict: Dictionary }) {
   const scopeRef = useRef<HTMLElement | null>(null);
@@ -113,10 +102,7 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
 
   const handleServiceChange = (srvId: ServiceId) => {
     setSelectedService(srvId);
-    if (srvId === "turisticos" && isZoneFinDeObraOnly(selectedTown)) {
-      setSelectedTown("L'Escala");
-      setRestrictionNotice(true);
-    } else if (srvId !== "fin-de-obra" && isZoneFinDeObraOnly(selectedTown)) {
+    if (srvId !== "fin-de-obra" && isZoneFinDeObraOnly(selectedTown)) {
       setSelectedTown("L'Escala");
       setRestrictionNotice(true);
     } else {
@@ -162,131 +148,96 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
   };
 
   return (
-    <section ref={scopeRef} id="top" className="relative pt-5 pb-14 sm:pt-8 sm:pb-18">
-      <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
-        <div className="grid items-stretch gap-7 lg:grid-cols-12 lg:gap-8">
-          {/* LEFT 7 COLS: Clean Headline + Redesigned Wise Forest Editorial Showcase Card */}
-          <div className="flex flex-col justify-between gap-6 lg:col-span-7">
-            <div className="space-y-4">
-              <div className="hero-reveal inline-flex flex-wrap items-center gap-2 rounded-full border border-wise-forest/10 bg-surface px-3.5 py-1.5 shadow-xs">
-                <span className="flex size-5 items-center justify-center rounded-full bg-wise-bright text-wise-forest">
-                  <Sparkles className="size-3" aria-hidden="true" />
-                </span>
-                <span className="text-xs font-semibold text-wise-forest">
-                  {dict.hero.eyebrow}
-                </span>
-              </div>
+    <section
+      ref={scopeRef}
+      id="top"
+      className="relative flex min-h-svh items-center overflow-hidden py-10 sm:py-14 lg:-mt-[80px] lg:pt-28 lg:pb-14"
+    >
+      {/* Background Cleaning Photo + Forest Green Legibility Scrim */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
+        <img
+          src="/images/hero-cleaning.jpg"
+          alt=""
+          fetchPriority="high"
+          decoding="async"
+          className="h-full w-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0d2000]/90 via-[#163300]/76 to-[#163300]/58" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0d2000]/58 via-transparent to-[#0d2000]/36" />
+      </div>
 
-              <h1 className="hero-reveal font-display text-4xl leading-[1.07] font-extrabold tracking-tight text-wise-forest sm:text-5xl xl:text-[3.55rem]">
-                <span>{dict.hero.headlinePart1} </span>
-                <span className="inline-block rounded-2xl bg-wise-bright/70 px-3.5 py-0.5 text-wise-forest">
-                  {dict.hero.headlineAccent}
-                </span>{" "}
-                <span>{dict.hero.headlinePart2}</span>
-              </h1>
-
-              <p className="hero-reveal max-w-[64ch] text-base leading-relaxed text-muted sm:text-lg">
-                {dict.hero.subtitle}
-              </p>
+      <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-6">
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* LEFT: Clean Title, Short Text, CTAs & Minimal Trust Pills */}
+          <div className="flex flex-col justify-center space-y-6 lg:col-span-6 xl:col-span-7">
+            <div className="hero-reveal inline-flex w-fit items-center gap-2 rounded-full border border-white/22 bg-white/12 px-3.5 py-1.5 backdrop-blur-md">
+              <span className="flex size-5 items-center justify-center rounded-full bg-wise-bright text-wise-forest">
+                <Sparkles className="size-3" aria-hidden="true" />
+              </span>
+              <span className="text-xs font-semibold whitespace-nowrap text-white">
+                {dict.hero.eyebrow}
+              </span>
             </div>
 
-            <div className="hero-reveal">
-              <div className="flex flex-wrap items-center gap-3">
-                <a
-                  ref={magnetBtnRef}
-                  href="#reservar"
-                  onPointerMove={handleMagnetMove}
-                  onPointerLeave={handleMagnetLeave}
-                  className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full bg-wise-forest px-6 py-3 text-sm font-bold text-white shadow-md transition-colors hover:bg-wise-forest-soft sm:text-base"
-                >
-                  <span>{dict.hero.primaryCta}</span>
-                  <span className="flex size-7 items-center justify-center rounded-full bg-wise-bright text-wise-forest">
-                    <ArrowUpRight className="size-4" aria-hidden="true" />
-                  </span>
-                </a>
+            <h1 className="hero-reveal font-display text-4xl leading-[1.06] font-extrabold tracking-tight text-white sm:text-5xl xl:text-[3.75rem]">
+              <span>{dict.hero.headlinePart1} </span>
+              <span className="inline-block rounded-2xl bg-wise-bright px-3.5 py-0.5 text-wise-forest">
+                {dict.hero.headlineAccent}
+              </span>{" "}
+              <span>{dict.hero.headlinePart2}</span>
+            </h1>
 
-                <a
-                  href="#antes-despues"
-                  className="inline-flex min-h-[52px] items-center gap-2 rounded-full border border-wise-forest/15 bg-surface px-5 py-3 text-sm font-bold text-wise-forest shadow-xs transition-colors hover:bg-stone sm:text-base"
-                >
-                  <span>{dict.hero.secondaryCta}</span>
-                </a>
-              </div>
+            <p className="hero-reveal max-w-[54ch] text-base leading-relaxed text-white/88 sm:text-lg">
+              {dict.hero.subtitle}
+            </p>
+
+            <div className="hero-reveal flex flex-wrap items-center gap-3">
+              <a
+                ref={magnetBtnRef}
+                href="#reservar"
+                onPointerMove={handleMagnetMove}
+                onPointerLeave={handleMagnetLeave}
+                className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full bg-wise-bright px-6 py-3 text-sm font-bold text-wise-forest shadow-lg transition-colors hover:bg-wise-bright-hover sm:text-base"
+              >
+                <span>{dict.hero.primaryCta}</span>
+                <span className="flex size-7 items-center justify-center rounded-full bg-wise-forest text-wise-bright">
+                  <ArrowUpRight className="size-4" aria-hidden="true" />
+                </span>
+              </a>
+
+              <a
+                href="#antes-despues"
+                className="inline-flex min-h-[52px] items-center gap-2 rounded-full border border-white/28 bg-white/12 px-5 py-3 text-sm font-bold text-white backdrop-blur-md transition-colors hover:bg-white/20 sm:text-base"
+              >
+                <span>{dict.hero.secondaryCta}</span>
+              </a>
             </div>
 
-            {/* Redesigned Premium Showcase Block (Wise Forest gradient + soft glass metric pills + Mediterranean Arch Window SVG) */}
-            <div className="hero-reveal relative overflow-hidden rounded-[28px] bg-gradient-to-br from-wise-forest via-[#1f4106] to-[#28530b] p-6 text-white shadow-xl sm:p-7">
-              {/* Soft decorative ambient light */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-wise-bright/15 blur-3xl"
-              />
-
-              <div className="relative z-10 grid items-center gap-6 sm:grid-cols-[1.15fr_0.85fr]">
-                <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 font-mono text-[11px] font-semibold text-wise-bright backdrop-blur-xs">
-                    <MapPin className="size-3.5" aria-hidden="true" />
-                    <span>{BUSINESS.hq.addressStreet} · L&apos;Escala</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl border border-white/12 bg-white/10 p-3.5 backdrop-blur-xs">
-                      <div className="flex items-center gap-1.5">
-                        <Star
-                          className="size-4 fill-wise-bright text-wise-bright"
-                          aria-hidden="true"
-                        />
-                        <span className="font-display text-2xl font-extrabold text-white">
-                          {BUSINESS.stats.rating}/5
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs font-medium text-white/80">
-                        {dict.hero.trustBadges.ratingLabel}
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-white/12 bg-white/10 p-3.5 backdrop-blur-xs">
-                      <div className="flex items-center gap-1.5">
-                        <PackageCheck
-                          className="size-4 text-wise-bright"
-                          aria-hidden="true"
-                        />
-                        <span className="font-display text-lg font-extrabold text-white">
-                          {BUSINESS.stats.suppliesStat}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs font-medium text-white/80">
-                        {dict.hero.trustBadges.ecoLabel}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 pt-0.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-wise-bright px-3 py-1 text-xs font-bold text-wise-forest">
-                      <Clock className="size-3.5" aria-hidden="true" />
-                      {dict.hero.trustBadges.responseLabel}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white">
-                      {dict.hero.trustBadges.localLabel}
-                    </span>
-                  </div>
-                </div>
-
-                {/* High-craft Mediterranean Sea-View Arch Window Illustration */}
-                <div className="mx-auto w-full max-w-[260px]">
-                  <HeroShowcaseArtwork />
-                </div>
-              </div>
+            <div className="hero-reveal flex flex-wrap items-center gap-2 pt-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/95 backdrop-blur-xs">
+                <Clock className="size-3.5 text-wise-bright" aria-hidden="true" />
+                <span>{dict.hero.trustBadges.responseLabel}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/95 backdrop-blur-xs">
+                <PackageCheck
+                  className="size-3.5 text-wise-bright"
+                  aria-hidden="true"
+                />
+                <span>{dict.hero.trustBadges.ecoLabel}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/95 backdrop-blur-xs">
+                <span>{dict.hero.trustBadges.localLabel}</span>
+              </span>
             </div>
           </div>
 
-          {/* RIGHT 5 COLS: Clean Quick-Booker with 5 Services & Strict Geographic Rules */}
+          {/* RIGHT: Quick-Booker Form (Strictly White & Green Palette) */}
           <aside
             aria-label={dict.hero.quickBooker.headerTitle}
-            className="hero-reveal ownet-card flex flex-col justify-between rounded-[28px] bg-surface p-5 sm:p-6 lg:col-span-5"
+            className="hero-reveal flex flex-col justify-between rounded-[28px] border border-white/25 bg-white/96 p-5 shadow-[0_24px_60px_-15px_rgba(10,25,0,0.45)] backdrop-blur-md sm:p-6 lg:col-span-6 xl:col-span-5"
           >
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-wise-forest/10 pb-4">
                 <div>
                   <p className="font-display text-lg font-extrabold text-wise-forest">
                     {dict.hero.quickBooker.headerTitle}
@@ -296,12 +247,12 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
                     <span>{dict.hero.quickBooker.headerStatus}</span>
                   </p>
                 </div>
-                <span className="rounded-full bg-wise-bright/60 px-3 py-1 font-mono text-[11px] font-bold text-wise-forest">
+                <span className="rounded-full bg-wise-bright/65 px-3 py-1 font-mono text-[11px] font-bold text-wise-forest">
                   24h
                 </span>
               </div>
 
-              {/* 1. 5 Services Grid (zero Comunidades!) */}
+              {/* 1. 5 Services Grid (White & Green Only) */}
               <div className="space-y-2">
                 <p className="text-xs font-bold text-wise-forest">
                   {dict.hero.quickBooker.selectServiceLabel}
@@ -318,17 +269,16 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
                         onClick={() => handleServiceChange(srv.id)}
                         aria-pressed={isSelected}
                         className={cn(
-                          "group relative flex min-h-[60px] cursor-pointer flex-col justify-between rounded-2xl p-2.5 text-left transition-all",
-                          idx === 4 && "col-span-2 min-h-[54px]",
-                          miniPastelMap[srv.id],
+                          "group relative flex min-h-[62px] cursor-pointer flex-col justify-between rounded-2xl border p-2.5 text-left transition-all duration-150",
+                          idx === 4 && "col-span-2 min-h-[56px]",
                           isSelected
-                            ? "ring-2 ring-wise-forest shadow-sm"
-                            : "border border-wise-forest/10 opacity-85 hover:opacity-100",
+                            ? "border-wise-forest bg-[#DFF3D0] text-wise-forest ring-1 ring-wise-forest shadow-[0_4px_12px_rgba(22,51,0,0.12)]"
+                            : "border-wise-forest/22 bg-[#EEF5EA] text-wise-forest shadow-[0_2px_5px_rgba(22,51,0,0.06)] hover:-translate-y-0.5 hover:border-wise-forest/45 hover:bg-[#E4F0DD] hover:shadow-[0_5px_12px_rgba(22,51,0,0.09)]",
                           disabledByZone && "opacity-55"
                         )}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-mono text-[10px] font-semibold text-wise-forest/75 uppercase">
+                          <span className="rounded-md bg-white/90 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wide text-wise-forest/80 uppercase shadow-2xs">
                             {SERVICE_META[srv.id].category}
                           </span>
                           <span
@@ -336,7 +286,7 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
                               "flex size-5 items-center justify-center rounded-full transition-colors",
                               isSelected
                                 ? "bg-wise-forest text-wise-bright"
-                                : "bg-white/85 text-wise-forest"
+                                : "border border-wise-forest/18 bg-white text-wise-forest shadow-2xs"
                             )}
                           >
                             {isSelected ? (
@@ -360,7 +310,7 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
                 <p className="text-xs font-bold text-wise-forest">
                   {dict.hero.quickBooker.frequencyLabel}
                 </p>
-                <div className="grid grid-cols-3 gap-1 rounded-2xl bg-stone p-1">
+                <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[#EEF3EB] p-1">
                   {dict.hero.quickBooker.frequencies.map((freq) => {
                     const active = selectedFreq === freq.id;
                     return (
@@ -406,7 +356,7 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
                   >
                     <SelectTrigger
                       id="quick-town-select"
-                      className="h-11 bg-stone/70 text-xs"
+                      className="h-11 border-wise-forest/18 bg-[#F7FAF5] text-xs"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -424,18 +374,15 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
                 </div>
 
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  <Label
-                    className="h-4 truncate whitespace-nowrap"
-                    aria-hidden="false"
-                  >
+                  <Label className="h-4 truncate whitespace-nowrap">
                     {dict.hero.quickBooker.hoursLabel}
                   </Label>
-                  <div className="flex h-11 items-center justify-between rounded-xl border border-wise-forest/18 bg-stone/70 px-2 shadow-2xs">
+                  <div className="flex h-11 items-center justify-between rounded-xl border border-wise-forest/18 bg-[#F7FAF5] px-2 shadow-2xs">
                     <button
                       type="button"
                       onClick={() => setHours((h) => Math.max(2, h - 1))}
                       aria-label="-1h"
-                      className="flex size-7 cursor-pointer items-center justify-center rounded-lg bg-surface font-mono text-sm font-bold text-wise-forest transition-colors hover:bg-wise-bright"
+                      className="flex size-7 cursor-pointer items-center justify-center rounded-lg border border-wise-forest/10 bg-white font-mono text-sm font-bold text-wise-forest transition-colors hover:bg-wise-bright"
                     >
                       −
                     </button>
@@ -446,7 +393,7 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
                       type="button"
                       onClick={() => setHours((h) => Math.min(12, h + 1))}
                       aria-label="+1h"
-                      className="flex size-7 cursor-pointer items-center justify-center rounded-lg bg-surface font-mono text-sm font-bold text-wise-forest transition-colors hover:bg-wise-bright"
+                      className="flex size-7 cursor-pointer items-center justify-center rounded-lg border border-wise-forest/10 bg-white font-mono text-sm font-bold text-wise-forest transition-colors hover:bg-wise-bright"
                     >
                       +
                     </button>
@@ -454,10 +401,10 @@ export function HeroSection({ dict }: { dict: Dictionary }) {
                 </div>
               </div>
 
-              {/* Zone Restriction Helper */}
+              {/* Zone Restriction Helper (White & Green) */}
               {restrictionNotice && (
-                <div className="flex items-start gap-2 rounded-xl bg-pastel-amber/40 px-3 py-2 text-[11px] leading-snug font-semibold text-wise-forest">
-                  <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <div className="flex items-start gap-2 rounded-xl border border-wise-forest/18 bg-[#ECF6E5] px-3 py-2 text-[11px] leading-snug font-semibold text-wise-forest">
+                  <Info className="mt-0.5 size-3.5 shrink-0 text-wise-leaf" aria-hidden="true" />
                   <span>{dict.hero.quickBooker.zoneRestrictionNote}</span>
                 </div>
               )}

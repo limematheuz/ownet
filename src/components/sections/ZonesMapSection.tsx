@@ -85,8 +85,8 @@ export function ZonesMapSection({ dict }: { dict: Dictionary }) {
           <span className="size-2.5 rounded-full bg-wise-forest" aria-hidden="true" />
           {dict.zonesSection.touristAllowedBadge}
         </span>
-        <span className="inline-flex items-center gap-2 rounded-full bg-pastel-coral/55 px-3 py-1 text-wise-forest">
-          <span className="size-2.5 rounded-full bg-[#b45309]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-2 rounded-full border border-wise-moss/30 bg-[#DCE8E1] px-3 py-1 text-wise-forest">
+          <span className="size-2.5 rounded-full bg-wise-moss" aria-hidden="true" />
           {dict.zonesSection.onlyFinDeObraBadge}
         </span>
       </div>
@@ -245,7 +245,7 @@ export function ZonesMapSection({ dict }: { dict: Dictionary }) {
                       isSelected
                         ? "bg-wise-forest text-wise-bright ring-2 ring-wise-bright"
                         : zone.onlyFinDeObra
-                          ? "border border-amber-700/25 bg-[#FEF1E9] text-wise-forest hover:bg-pastel-coral"
+                          ? "border border-wise-moss/35 bg-[#E2ECE6] text-wise-forest hover:bg-[#D0E1D7]"
                           : isHq
                             ? "bg-wise-bright text-wise-forest hover:bg-wise-bright-hover"
                             : "border border-wise-forest/15 bg-surface text-wise-forest hover:bg-wise-lime"
@@ -312,13 +312,13 @@ export function ZonesMapSection({ dict }: { dict: Dictionary }) {
                       className={cn(
                         "flex items-start gap-2 rounded-2xl p-3 text-xs leading-snug font-semibold",
                         zone.onlyFinDeObra
-                          ? "bg-pastel-coral/35 text-wise-forest"
+                          ? "border border-wise-moss/25 bg-[#E2ECE6]/80 text-wise-forest"
                           : "bg-wise-bright/30 text-wise-forest"
                       )}
                     >
                       {zone.onlyFinDeObra ? (
                         <AlertCircle
-                          className="mt-0.5 size-4 shrink-0 text-amber-800"
+                          className="mt-0.5 size-4 shrink-0 text-wise-moss"
                           aria-hidden="true"
                         />
                       ) : (
@@ -390,7 +390,7 @@ export function ZonesMapSection({ dict }: { dict: Dictionary }) {
                     selectedZone.slug === z.slug
                       ? "bg-wise-forest text-wise-bright"
                       : z.onlyFinDeObra
-                        ? "bg-[#FEF1E9] text-wise-forest hover:bg-pastel-coral/70"
+                        ? "border border-wise-moss/25 bg-[#E2ECE6] text-wise-forest hover:bg-[#D0E1D7]"
                         : "bg-surface text-wise-forest hover:bg-wise-bright"
                   )}
                 >

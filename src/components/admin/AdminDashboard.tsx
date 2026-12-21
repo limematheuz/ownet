@@ -1,24 +1,32 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   ImagePlus,
-  Lock,
+  KeyRound,
   LogOut,
   MessageSquare,
+  MoveHorizontal,
   Pencil,
   Plus,
+  RotateCcw,
+  Search,
   Sparkles,
   Star,
   Trash2,
   Upload,
+  UserCog,
   X,
 } from "lucide-react";
+import { BeforeAfterSlider } from "@/components/ui/before-after-slider";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OwnetLogo } from "@/components/ui/logo";
 import {
   Select,
   SelectContent,
@@ -34,15 +42,22 @@ import {
   adminDeleteReview,
   adminFetchAllPhotos,
   adminFetchAllReviews,
+  adminResetBeforeAfterCase,
   adminSetReviewStatus,
   adminSignIn,
   adminSignOut,
   adminTogglePhotoPublished,
+  adminUpdateBeforeAfterImage,
+  adminUpdatePassword,
   adminUpdatePhoto,
   adminUpdateReview,
   adminUploadPhotoWebP,
+  DEFAULT_BEFORE_AFTER_MEDIA,
+  fetchBeforeAfterMedia,
   getAdminUser,
   isSupabaseConfigured,
+  type BeforeAfterCaseId,
+  type BeforeAfterMediaRecord,
   type GalleryPhotoRecord,
   type ReviewRecord,
 } from "@/lib/supabase";
@@ -52,6 +67,8 @@ import {
 } from "@/lib/webp-compressor";
 import type { Dictionary } from "@/i18n/types";
 import { cn } from "@/lib/utils";
+
+type AdminTab = "photos" | "before-after" | "reviews" | "brand" | "profile";
 
 interface PendingUploadItem {
   id: string;
@@ -64,81 +81,128 @@ interface PendingUploadItem {
   uploading?: boolean;
 }
 
-const BRAND_SVG_ASSETS = [
+interface BrandSvgAsset {
+  name: string;
+  desc: string;
+  file: string;
+  darkBg: boolean;
+  format: "icon" | "vertical" | "horizontal" | "social";
+  tone: "forest" | "white";
+}
+
+const BRAND_SVG_ASSETS: readonly BrandSvgAsset[] = [
   {
     name: "Solo logo (Forest)",
     desc: "Isotipo verde oscuro #163300 + trébol blanco",
     file: "/brand/ownet-solo-logo.svg",
     darkBg: false,
+    format: "icon",
+    tone: "forest",
   },
   {
     name: "Solo logo (todo blanco)",
     desc: "Isotipo blanco puro para fondos oscuros",
     file: "/brand/ownet-solo-logo-oscuro.svg",
     darkBg: true,
+    format: "icon",
+    tone: "white",
   },
   {
     name: "Vertical con nombre",
     desc: "Isotipo arriba + OWNET abajo (#163300)",
     file: "/brand/ownet-vertical.svg",
     darkBg: false,
+    format: "vertical",
+    tone: "forest",
   },
   {
     name: "Vertical todo blanco",
     desc: "Lockup vertical blanco para fondos oscuros",
     file: "/brand/ownet-vertical-oscuro.svg",
     darkBg: true,
+    format: "vertical",
+    tone: "white",
   },
   {
     name: "Horizontal con nombre",
     desc: "Ideal para cabeceras, presupuestos y PDF",
     file: "/brand/ownet-horizontal.svg",
     darkBg: false,
+    format: "horizontal",
+    tone: "forest",
   },
   {
     name: "Horizontal todo blanco",
     desc: "Logo principal de la barra de navegación",
     file: "/brand/ownet-horizontal-oscuro.svg",
     darkBg: true,
+    format: "horizontal",
+    tone: "white",
   },
   {
     name: "Redes sociales (Forest)",
     desc: "1080×1080 fondo #163300 + logo blanco",
     file: "/brand/ownet-redes-sociales-forest.svg",
     darkBg: true,
+    format: "social",
+    tone: "white",
   },
   {
     name: "Redes sociales (Blanco)",
     desc: "1080×1080 fondo blanco + logo #163300",
     file: "/brand/ownet-redes-sociales-blanco.svg",
     darkBg: false,
+    format: "social",
+    tone: "forest",
   },
   {
     name: "Favicon Web",
     desc: "64×64 para pestañas del navegador",
     file: "/favicon.svg",
     darkBg: false,
+    format: "social",
+    tone: "forest",
   },
-] as const;
+];
+
+const SHORT_SERVICE_LABELS: Record<ServiceId, string> = {
+  turisticos: "Turísticos",
+  hogares: "Hogar",
+  oficinas: "Oficinas",
+  "fin-de-obra": "Fin de Obra",
+  cristales: "Cristales",
+};
 
 export function AdminDashboard({ dict }: { dict: Dictionary }) {
-  const [tab, setTab] = useState<"photos" | "reviews" | "brand">("photos");
+  const [tab, setTab] = useState<AdminTab>("photos");
   const [authReady, setAuthReady] = useState(false);
   const [authedEmail, setAuthedEmail] = useState<string | null>(null);
+  const [lastSignInAt, setLastSignInAt] = useState<string | null>(null);
+
+  // Login State (password kept ONLY in ephemeral memory for current session reveal)
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [showLoginPw, setShowLoginPw] = useState(false);
+  const [sessionPasswordPlain, setSessionPasswordPlain] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
 
   // Photos + WebP Compressor State
   const [quality, setQuality] = useState(82);
   const [maxDimension, setMaxDimension] = useState(1600);
+  const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
   const [pendingItems, setPendingItems] = useState<PendingUploadItem[]>([]);
   const [compressing, setCompressing] = useState(false);
   const [photos, setPhotos] = useState<GalleryPhotoRecord[]>([]);
   const [photoMessage, setPhotoMessage] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Gallery Filters
+  const [photoCategoryFilter, setPhotoCategoryFilter] = useState<"all" | ServiceId>("all");
+  const [photoVisibilityFilter, setPhotoVisibilityFilter] = useState<"all" | "visible" | "hidden">("all");
+  const [photoTownFilter, setPhotoTownFilter] = useState<string>("all");
+  const [photoSearch, setPhotoSearch] = useState("");
 
   // Photo Edit & Delete Confirm State
   const [editingPhotoId, setEditingPhotoId] = useState<string | null>(null);
@@ -150,17 +214,32 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
   const [editPhotoSaving, setEditPhotoSaving] = useState(false);
   const [confirmDeletePhotoId, setConfirmDeletePhotoId] = useState<string | null>(null);
 
-  // Reviews Moderation State
+  // Before / After Editable Media State & Filters
+  const [baMedia, setBaMedia] = useState<
+    Record<BeforeAfterCaseId, BeforeAfterMediaRecord>
+  >({
+    coastal: { ...DEFAULT_BEFORE_AFTER_MEDIA.coastal },
+    obra: { ...DEFAULT_BEFORE_AFTER_MEDIA.obra },
+    turistico: { ...DEFAULT_BEFORE_AFTER_MEDIA.turistico },
+  });
+  const [baFilterCase, setBaFilterCase] = useState<"all" | BeforeAfterCaseId>("all");
+  const [baFilterStatus, setBaFilterStatus] = useState<"all" | "custom" | "default">("all");
+  const [baBusyKey, setBaBusyKey] = useState<string | null>(null);
+  const [baMessage, setBaMessage] = useState<string | null>(null);
+
+  // Reviews Moderation State & Filters
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [reviewFilter, setReviewFilter] = useState<
     "all" | "pending" | "approved" | "rejected"
   >("all");
+  const [reviewSourceFilter, setReviewSourceFilter] = useState<"all" | "google" | "web">("all");
+  const [reviewServiceFilter, setReviewServiceFilter] = useState<string>("all");
+  const [reviewSearch, setReviewSearch] = useState("");
+
   const [showGoogleForm, setShowGoogleForm] = useState(false);
   const [gName, setGName] = useState("");
   const [gTown, setGTown] = useState("L'Escala");
-  const [gService, setGService] = useState(
-    dict.servicesSection.items[0]?.title ?? ""
-  );
+  const [gService, setGService] = useState(dict.servicesSection.items[0]?.title ?? "");
   const [gRating, setGRating] = useState(5);
   const [gQuote, setGQuote] = useState("");
   const [gHighlight, setGHighlight] = useState("");
@@ -170,23 +249,40 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
   const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
   const [editRevName, setEditRevName] = useState("");
   const [editRevTown, setEditRevTown] = useState("L'Escala");
-  const [editRevService, setEditRevService] = useState(
-    dict.servicesSection.items[0]?.title ?? ""
-  );
+  const [editRevService, setEditRevService] = useState(dict.servicesSection.items[0]?.title ?? "");
   const [editRevRating, setEditRevRating] = useState(5);
   const [editRevHighlight, setEditRevHighlight] = useState("");
   const [editRevQuote, setEditRevQuote] = useState("");
   const [editRevSaving, setEditRevSaving] = useState(false);
   const [confirmDeleteReviewId, setConfirmDeleteReviewId] = useState<string | null>(null);
 
+  // Brand Filters
+  const [brandFormatFilter, setBrandFormatFilter] = useState<"all" | BrandSvgAsset["format"]>("all");
+  const [brandToneFilter, setBrandToneFilter] = useState<"all" | BrandSvgAsset["tone"]>("all");
+
+  // Profile / Password State
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwFeedback, setPwFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
   const loadData = async () => {
     try {
-      const [pRows, rRows] = await Promise.all([
+      const [pRows, rRows, baRows] = await Promise.all([
         adminFetchAllPhotos(),
         adminFetchAllReviews(dict.reviewsSection.items),
+        fetchBeforeAfterMedia(),
       ]);
       setPhotos(pRows);
       setReviews(rRows);
+      setBaMedia(baRows);
+      if (pRows.length === 0) setUploadPanelOpen(true);
     } catch (err) {
       setPhotoMessage(
         err instanceof Error ? err.message : "Error cargando datos."
@@ -199,7 +295,11 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       const params = new URLSearchParams(window.location.search);
       const t = params.get("tab");
       const h = window.location.hash.replace("#", "");
-      if (t === "reviews" || h === "resenas" || h === "comentarios") {
+      if (t === "profile" || h === "perfil") {
+        setTab("profile");
+      } else if (t === "before-after" || h === "antes-despues") {
+        setTab("before-after");
+      } else if (t === "reviews" || h === "resenas" || h === "comentarios") {
         setTab("reviews");
       } else if (t === "brand" || h === "logos" || h === "marca") {
         setTab("brand");
@@ -214,6 +314,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
         const user = await getAdminUser();
         if (!active) return;
         setAuthedEmail(user?.email ?? null);
+        setLastSignInAt(user?.last_sign_in_at ?? null);
         setAuthReady(true);
         if (user) await loadData();
       } else {
@@ -238,22 +339,28 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       return;
     }
     setAuthedEmail(user.email ?? "admin");
+    setLastSignInAt(user.last_sign_in_at ?? null);
+    setSessionPasswordPlain(loginPassword);
+    setLoginPassword("");
+    setShowLoginPw(false);
     await loadData();
   };
 
   const handleLogout = async () => {
     await adminSignOut();
     setAuthedEmail(null);
+    setLastSignInAt(null);
+    setSessionPasswordPlain(null);
+    setShowCurrentPw(false);
     setPhotos([]);
     setReviews([]);
   };
 
   const processFiles = async (fileList: FileList | File[]) => {
-    const files = Array.from(fileList).filter((f) =>
-      f.type.startsWith("image/")
-    );
+    const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
     if (files.length === 0) return;
 
+    setUploadPanelOpen(true);
     setCompressing(true);
     setPhotoMessage(null);
 
@@ -285,9 +392,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       setPendingItems((prev) => [...converted, ...prev]);
     } catch (err) {
       setPhotoMessage(
-        err instanceof Error
-          ? err.message
-          : "Error al comprimir la imagen a WebP."
+        err instanceof Error ? err.message : "Error al comprimir la imagen a WebP."
       );
     } finally {
       setCompressing(false);
@@ -332,15 +437,13 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       setPhotos((prev) => [saved, ...prev]);
       setPendingItems((prev) => prev.filter((i) => i.id !== item.id));
       setPhotoMessage(
-        `Foto "${saved.title}" optimizada a WebP (${saved.webp_kb} KB) y publicada correctamente.`
+        `Foto "${saved.title}" optimizada a WebP (${saved.webp_kb} KB) y publicada.`
       );
     } catch (err) {
       setPendingItems((prev) =>
         prev.map((i) => (i.id === item.id ? { ...i, uploading: false } : i))
       );
-      setPhotoMessage(
-        err instanceof Error ? err.message : "Error al subir la foto."
-      );
+      setPhotoMessage(err instanceof Error ? err.message : "Error al subir la foto.");
     }
   };
 
@@ -364,8 +467,8 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       );
       setPhotoMessage(
         nextState
-          ? `Foto "${photo.title}" visible en la galería pública.`
-          : `Foto "${photo.title}" ocultada de la galería pública.`
+          ? `"${photo.title}" visible en la galería.`
+          : `"${photo.title}" ocultada de la galería.`
       );
     } catch (err) {
       setPhotoMessage(
@@ -431,10 +534,10 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       setPhotos((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
       setEditingPhotoId(null);
       setEditPhotoReplacement(null);
-      setPhotoMessage(`Foto "${updated.title}" actualizada correctamente.`);
+      setPhotoMessage(`Foto "${updated.title}" actualizada.`);
     } catch (err) {
       setPhotoMessage(
-        err instanceof Error ? err.message : "Error al guardar los cambios de la foto."
+        err instanceof Error ? err.message : "Error al guardar los cambios."
       );
     } finally {
       setEditPhotoSaving(false);
@@ -447,11 +550,72 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
       setConfirmDeletePhotoId(null);
       if (editingPhotoId === photo.id) cancelEditPhoto();
-      setPhotoMessage(`Foto "${photo.title}" eliminada definitivamente.`);
+      setPhotoMessage(`Foto "${photo.title}" eliminada.`);
     } catch (err) {
       setPhotoMessage(
         err instanceof Error ? err.message : "Error al eliminar la foto."
       );
+    }
+  };
+
+  const handleBaImageUpload = async (
+    caseId: BeforeAfterCaseId,
+    side: "before" | "after",
+    file?: File
+  ) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    const busyKey = `${caseId}-${side}`;
+    setBaBusyKey(busyKey);
+    setBaMessage(null);
+    try {
+      const compressed = await compressImageToWebP(file, {
+        maxDimension,
+        quality: quality / 100,
+      });
+      const prevPath =
+        side === "before"
+          ? baMedia[caseId]?.before_storage_path
+          : baMedia[caseId]?.after_storage_path;
+      const updated = await adminUpdateBeforeAfterImage({
+        caseId,
+        side,
+        compressedFile: compressed.file,
+        dataUrl: compressed.dataUrl,
+        previousStoragePath: prevPath,
+      });
+      setBaMedia((prev) => ({ ...prev, [caseId]: updated }));
+      setBaMessage(
+        `Imagen ${side === "before" ? "ANTES" : "DESPUÉS"} actualizada en WebP (${compressed.webpKb} KB, -${compressed.savingsPct}%).`
+      );
+    } catch (err) {
+      setBaMessage(
+        err instanceof Error
+          ? err.message
+          : "Error al actualizar la imagen Antes/Después."
+      );
+    } finally {
+      setBaBusyKey(null);
+    }
+  };
+
+  const handleBaResetCase = async (caseId: BeforeAfterCaseId) => {
+    setBaBusyKey(`${caseId}-reset`);
+    setBaMessage(null);
+    try {
+      const prev = baMedia[caseId];
+      const restored = await adminResetBeforeAfterCase(
+        caseId,
+        prev?.before_storage_path,
+        prev?.after_storage_path
+      );
+      setBaMedia((map) => ({ ...map, [caseId]: restored }));
+      setBaMessage(`Fotos originales restauradas para "${caseId}".`);
+    } catch (err) {
+      setBaMessage(
+        err instanceof Error ? err.message : "Error al restaurar las fotos."
+      );
+    } finally {
+      setBaBusyKey(null);
     }
   };
 
@@ -466,9 +630,9 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       );
       setReviewMessage(
         status === "approved"
-          ? "Reseña aprobada y publicada en la web."
+          ? "Reseña publicada en la web."
           : status === "rejected"
-            ? "Reseña ocultada de la web pública."
+            ? "Reseña ocultada."
             : "Reseña marcada como pendiente."
       );
     } catch (err) {
@@ -522,7 +686,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       setReviews((prev) => prev.filter((r) => r.id !== id));
       setConfirmDeleteReviewId(null);
       if (editingReviewId === id) setEditingReviewId(null);
-      setReviewMessage("Reseña eliminada definitivamente.");
+      setReviewMessage("Reseña eliminada.");
     } catch (err) {
       setReviewMessage(
         err instanceof Error ? err.message : "Error al eliminar la reseña."
@@ -548,7 +712,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       setGHighlight("");
       setGRating(5);
       setShowGoogleForm(false);
-      setReviewMessage("Reseña real de Google añadida y publicada.");
+      setReviewMessage("Reseña de Google añadida y publicada.");
     } catch (err) {
       setReviewMessage(
         err instanceof Error ? err.message : "Error al añadir la reseña."
@@ -556,59 +720,157 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
     }
   };
 
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwFeedback(null);
+
+    if (newPassword.trim().length < 8) {
+      setPwFeedback({
+        type: "error",
+        text: "La nueva contraseña debe tener al menos 8 caracteres.",
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwFeedback({
+        type: "error",
+        text: "Las contraseñas no coinciden.",
+      });
+      return;
+    }
+
+    setPwSaving(true);
+    const res = await adminUpdatePassword(newPassword);
+    setPwSaving(false);
+
+    if (res.ok) {
+      setSessionPasswordPlain(newPassword.trim());
+      setNewPassword("");
+      setConfirmPassword("");
+      setShowNewPw(false);
+      setShowConfirmPw(false);
+      setPwFeedback({
+        type: "success",
+        text: "Contraseña actualizada correctamente.",
+      });
+    } else {
+      setPwFeedback({
+        type: "error",
+        text: res.error || "No se pudo actualizar la contraseña.",
+      });
+    }
+  };
+
+  // Filtered datasets
+  const filteredPhotos = useMemo(() => {
+    const q = photoSearch.trim().toLowerCase();
+    return photos.filter((p) => {
+      if (photoCategoryFilter !== "all" && p.service_id !== photoCategoryFilter)
+        return false;
+      if (photoVisibilityFilter === "visible" && !p.published) return false;
+      if (photoVisibilityFilter === "hidden" && p.published) return false;
+      if (photoTownFilter !== "all" && p.town !== photoTownFilter) return false;
+      if (q && !`${p.title} ${p.town}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [photos, photoCategoryFilter, photoVisibilityFilter, photoTownFilter, photoSearch]);
+
+  const hasPhotoFilters =
+    photoCategoryFilter !== "all" ||
+    photoVisibilityFilter !== "all" ||
+    photoTownFilter !== "all" ||
+    photoSearch.trim() !== "";
+
+  const filteredBaCases = useMemo(() => {
+    return dict.beforeAfterSection.cases.filter((baCase) => {
+      if (baFilterCase !== "all" && baCase.id !== baFilterCase) return false;
+      const rec = baMedia[baCase.id] ?? DEFAULT_BEFORE_AFTER_MEDIA[baCase.id];
+      const isCustom =
+        rec.before_image_url !== DEFAULT_BEFORE_AFTER_MEDIA[baCase.id].before_image_url ||
+        rec.after_image_url !== DEFAULT_BEFORE_AFTER_MEDIA[baCase.id].after_image_url;
+      if (baFilterStatus === "custom" && !isCustom) return false;
+      if (baFilterStatus === "default" && isCustom) return false;
+      return true;
+    });
+  }, [dict.beforeAfterSection.cases, baMedia, baFilterCase, baFilterStatus]);
+
   const pendingCount = reviews.filter((r) => r.status === "pending").length;
   const approvedCount = reviews.filter((r) => r.status === "approved").length;
   const rejectedCount = reviews.filter((r) => r.status === "rejected").length;
 
-  const filteredReviews = reviews.filter((r) =>
-    reviewFilter === "all" ? true : r.status === reviewFilter
-  );
+  const filteredReviews = useMemo(() => {
+    const q = reviewSearch.trim().toLowerCase();
+    return reviews.filter((r) => {
+      if (reviewFilter !== "all" && r.status !== reviewFilter) return false;
+      if (reviewSourceFilter !== "all" && r.source !== reviewSourceFilter) return false;
+      if (reviewServiceFilter !== "all" && r.service_tag !== reviewServiceFilter)
+        return false;
+      if (
+        q &&
+        !`${r.author_name} ${r.quote} ${r.town} ${r.service_tag}`
+          .toLowerCase()
+          .includes(q)
+      )
+        return false;
+      return true;
+    });
+  }, [reviews, reviewFilter, reviewSourceFilter, reviewServiceFilter, reviewSearch]);
+
+  const hasReviewFilters =
+    reviewFilter !== "all" ||
+    reviewSourceFilter !== "all" ||
+    reviewServiceFilter !== "all" ||
+    reviewSearch.trim() !== "";
+
+  const filteredBrands = useMemo(() => {
+    return BRAND_SVG_ASSETS.filter((asset) => {
+      if (brandFormatFilter !== "all" && asset.format !== brandFormatFilter)
+        return false;
+      if (brandToneFilter !== "all" && asset.tone !== brandToneFilter) return false;
+      return true;
+    });
+  }, [brandFormatFilter, brandToneFilter]);
+
+  const formattedLastSignIn = useMemo(() => {
+    if (!lastSignInAt) return "Sesión actual";
+    try {
+      return new Intl.DateTimeFormat("es-ES", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(lastSignInAt));
+    } catch {
+      return lastSignInAt;
+    }
+  }, [lastSignInAt]);
 
   if (!authReady) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-20 text-center text-sm font-semibold text-muted">
-        Cargando panel de administración...
+        Cargando...
       </div>
     );
   }
 
-  // Supabase Auth Gate (active once env vars are provided)
+  // Clean minimal login view (zero noise)
   if (isSupabaseConfigured && !authedEmail) {
     return (
-      <section className="mx-auto max-w-md px-4 py-16 sm:py-24">
-        <div className="ownet-card rounded-[28px] bg-surface p-7">
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-wise-forest text-wise-bright">
-              <Lock className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className="font-display text-2xl font-extrabold text-wise-forest">
-                Panel Ownet
-              </h1>
-              <p className="text-xs font-medium text-muted">
-                Acceso protegido con Supabase Auth
-              </p>
-            </div>
+      <section className="mx-auto flex min-h-[calc(100svh-120px)] max-w-md items-center px-4 py-12">
+        <div className="ownet-card w-full rounded-[28px] bg-surface p-7 sm:p-8">
+          <div className="flex flex-col items-start gap-4">
+            <OwnetLogo variant="horizontal" tone="forest" />
+            <h1 className="font-display text-2xl font-extrabold text-wise-forest">
+              Panel Ownet
+            </h1>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-wise-bright/45 px-3 py-1 text-[11px] font-bold text-wise-forest">
-              <ImagePlus className="size-3.5" aria-hidden="true" />
-              <span>Fotos WebP: crear, editar y borrar</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-stone px-3 py-1 text-[11px] font-bold text-wise-forest">
-              <MessageSquare className="size-3.5" aria-hidden="true" />
-              <span>Comentarios: revisar, editar y borrar</span>
-            </span>
-          </div>
-
-          <form onSubmit={handleLogin} className="mt-5 space-y-4">
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="admin-email">Correo administrador</Label>
+              <Label htmlFor="admin-email">Correo</Label>
               <Input
                 id="admin-email"
                 type="email"
                 required
+                autoComplete="username"
                 placeholder="ownet.contacto@gmail.com"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
@@ -618,18 +880,39 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="admin-password">Contraseña</Label>
-              <Input
-                id="admin-password"
-                type="password"
-                required
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                className="h-12 bg-canvas"
-              />
+              <div className="relative">
+                <Input
+                  id="admin-password"
+                  type={showLoginPw ? "text" : "password"}
+                  required
+                  autoComplete="current-password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  className="h-12 bg-canvas pr-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPw((v) => !v)}
+                  aria-label={
+                    showLoginPw ? "Ocultar contraseña" : "Mostrar contraseña"
+                  }
+                  aria-pressed={showLoginPw}
+                  className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-wise-forest/70 transition-colors hover:bg-stone hover:text-wise-forest"
+                >
+                  {showLoginPw ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
 
             {loginError && (
-              <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+              <p
+                role="alert"
+                className="rounded-xl border border-alert-border/60 bg-alert-soft px-3 py-2 text-xs font-semibold text-alert"
+              >
                 {loginError}
               </p>
             )}
@@ -637,439 +920,578 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
             <button
               type="submit"
               disabled={loginLoading}
-              className="flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-xl bg-wise-bright px-5 py-2.5 text-sm font-bold text-wise-forest hover:bg-wise-bright-hover"
+              className="flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-xl bg-wise-bright px-5 py-2.5 text-sm font-bold text-wise-forest transition-colors hover:bg-wise-bright-hover disabled:opacity-60"
             >
-              {loginLoading ? "Entrando..." : "Entrar al panel"}
+              {loginLoading ? "Entrando..." : "Entrar"}
             </button>
+
+            <a
+              href="/"
+              className="block pt-1 text-center text-xs font-semibold text-muted transition-colors hover:text-wise-forest"
+            >
+              ← Volver a la web
+            </a>
           </form>
         </div>
       </section>
     );
   }
 
+  const tabs: {
+    id: AdminTab;
+    label: string;
+    count?: number;
+    badge?: number;
+    icon: typeof ImagePlus;
+  }[] = [
+    { id: "photos", label: "Galería", count: photos.length, icon: ImagePlus },
+    { id: "before-after", label: "Antes / Después", count: 3, icon: MoveHorizontal },
+    {
+      id: "reviews",
+      label: "Reseñas",
+      count: reviews.length,
+      badge: pendingCount > 0 ? pendingCount : undefined,
+      icon: MessageSquare,
+    },
+    { id: "brand", label: "Logos SVG", count: BRAND_SVG_ASSETS.length, icon: Sparkles },
+    { id: "profile", label: "Perfil", icon: UserCog },
+  ];
+
   return (
-    <section className="mx-auto max-w-[1320px] px-4 pt-8 pb-24 sm:px-6 sm:pt-12">
-      {/* Header + Supabase Connection Status */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-wise-forest px-3 py-1 font-mono text-[11px] font-bold text-wise-bright">
-              ADMIN OWNET
-            </span>
-            <span
-              className={cn(
-                "rounded-full px-3 py-1 font-mono text-[11px] font-semibold",
-                isSupabaseConfigured
-                  ? "bg-wise-bright/60 text-wise-forest"
-                  : "bg-pastel-amber/60 text-wise-forest"
-              )}
-            >
-              {isSupabaseConfigured
-                ? "Conectado a Supabase en vivo"
-                : "Modo local activo · Configura .env para sincronizar Supabase"}
-            </span>
+    <section className="mx-auto max-w-[1320px] px-4 pt-5 pb-28 sm:px-6 sm:pt-8 lg:pb-16">
+      {/* Compact Reordered Top Bar */}
+      <div className="ownet-card flex flex-col gap-4 rounded-[24px] bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-xl font-extrabold tracking-tight text-wise-forest sm:text-2xl">
+                Panel Ownet
+              </h1>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-wise-bright/45 px-2.5 py-0.5 font-mono text-[10px] font-bold text-wise-forest">
+                <span className="size-1.5 rounded-full bg-wise-leaf" aria-hidden="true" />
+                {isSupabaseConfigured ? "En línea" : "Local"}
+              </span>
+            </div>
+            <p className="truncate text-xs font-medium text-muted">
+              {authedEmail}
+            </p>
           </div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-wise-forest sm:text-4xl">
-            Gestión de Fotos WebP y Reseñas
-          </h1>
-          <p className="max-w-2xl text-sm text-muted">
-            Sube fotos y se comprimirán automáticamente a formato <strong>WebP</strong> antes de publicarse en la galería. Además, revisa y aprueba las reseñas de los clientes o importa reseñas reales de Google Maps.
-          </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTab("profile")}
+            className={cn(
+              "inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
+              tab === "profile"
+                ? "bg-wise-forest text-wise-bright"
+                : "bg-stone text-wise-forest hover:bg-stone-deep"
+            )}
+          >
+            <KeyRound className="size-3.5" aria-hidden="true" />
+            <span>Perfil</span>
+          </button>
           <a
             href="/"
-            className="rounded-full bg-stone px-4 py-2 text-xs font-bold text-wise-forest hover:bg-stone-deep"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-stone px-3.5 py-1.5 text-xs font-bold text-wise-forest transition-colors hover:bg-stone-deep"
           >
-            Ver web pública
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+            <span>Ver web</span>
           </a>
           {isSupabaseConfigured && (
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-wise-forest px-4 py-2 text-xs font-bold text-wise-bright"
+              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-wise-forest px-3.5 py-1.5 text-xs font-bold text-wise-bright transition-colors hover:bg-wise-forest-soft"
             >
               <LogOut className="size-3.5" aria-hidden="true" />
-              Salir
+              <span>Salir</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Main Tabs */}
-      <div className="mt-7 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setTab("photos")}
-          aria-pressed={tab === "photos"}
-          className={cn(
-            "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-all",
-            tab === "photos"
-              ? "bg-wise-forest text-wise-bright shadow-sm"
-              : "bg-surface text-wise-forest hover:bg-stone"
-          )}
-        >
-          <ImagePlus className="size-4" aria-hidden="true" />
-          <span>Fotos: Crear, Editar y Borrar ({photos.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTab("reviews")}
-          aria-pressed={tab === "reviews"}
-          className={cn(
-            "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-all",
-            tab === "reviews"
-              ? "bg-wise-forest text-wise-bright shadow-sm"
-              : "bg-surface text-wise-forest hover:bg-stone"
-          )}
-        >
-          <MessageSquare className="size-4" aria-hidden="true" />
-          <span>Comentarios: Editar, Aprobar y Borrar ({reviews.length})</span>
-          {pendingCount > 0 && (
-            <span className="rounded-full bg-pastel-amber px-2 py-0.5 font-mono text-[11px] font-bold text-wise-forest">
-              {pendingCount} pendientes
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTab("brand")}
-          aria-pressed={tab === "brand"}
-          className={cn(
-            "inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-sm font-bold transition-all",
-            tab === "brand"
-              ? "bg-wise-forest text-wise-bright shadow-sm"
-              : "bg-surface text-wise-forest hover:bg-stone"
-          )}
-        >
-          <Sparkles className="size-4" aria-hidden="true" />
-          <span>Logos SVG ({BRAND_SVG_ASSETS.length})</span>
-        </button>
+      {/* Scrollable Mobile-First Segmented Navigation */}
+      <div
+        role="tablist"
+        aria-label="Secciones del panel"
+        className="mt-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]"
+      >
+        {tabs.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.id)}
+              className={cn(
+                "inline-flex min-h-[42px] shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap transition-all sm:text-sm",
+                active
+                  ? "bg-wise-forest text-wise-bright shadow-sm"
+                  : "border border-wise-forest/12 bg-surface text-wise-forest hover:bg-stone"
+              )}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <span>{item.label}</span>
+              {typeof item.count === "number" && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none",
+                    active ? "bg-white/16 text-wise-bright" : "bg-stone text-muted"
+                  )}
+                >
+                  {item.count}
+                </span>
+              )}
+              {item.badge && (
+                <span className="rounded-full bg-wise-bright px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-wise-forest">
+                  +{item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* ===================================================================== */}
-      {/* TAB 1: DIRECT WEBP COMPRESSOR, CONVERTER & PHOTO GALLERY MANAGER      */}
+      {/* TAB 1: GALERÍA (COLLAPSIBLE WEBP UPLOADER + CUSTOM CATEGORY FILTERS)  */}
       {/* ===================================================================== */}
       {tab === "photos" && (
-        <div className="mt-6 space-y-8">
-          <div className="ownet-card rounded-[26px] bg-surface p-6 sm:p-8">
-            <div className="flex flex-col justify-between gap-4 border-b border-stone pb-5 lg:flex-row lg:items-end">
-              <div>
-                <h2 className="font-display text-xl font-extrabold text-wise-forest">
-                  Compresor y conversor directo a WebP
-                </h2>
-                <p className="mt-1 text-xs text-muted">
-                  Acepta JPG, PNG, HEIC o WebP. Todo se convierte y comprime en el navegador antes de subirlo a Supabase Storage.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4">
-                <label className="flex flex-col gap-1 text-xs font-bold text-wise-forest">
-                  <span>Calidad WebP: {quality}%</span>
-                  <input
-                    type="range"
-                    min={50}
-                    max={95}
-                    step={1}
-                    value={quality}
-                    onChange={(e) => setQuality(Number(e.target.value))}
-                    className="w-36 accent-wise-forest"
-                  />
-                </label>
-
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="webp-max-dim">Resolución máx.</Label>
-                  <Select
-                    value={String(maxDimension)}
-                    onValueChange={(val) => {
-                      if (val) setMaxDimension(Number(val));
-                    }}
-                    items={[
-                      { value: "1200", label: "1200 px (Ultra rápida)" },
-                      { value: "1600", label: "1600 px (Recomendada)" },
-                      { value: "1920", label: "1920 px (Alta nitidez)" },
-                    ]}
-                  >
-                    <SelectTrigger
-                      id="webp-max-dim"
-                      className="h-10 min-w-[190px] bg-canvas text-xs"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1200">1200 px (Ultra rápida)</SelectItem>
-                      <SelectItem value="1600">1600 px (Recomendada)</SelectItem>
-                      <SelectItem value="1920">1920 px (Alta nitidez)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
-
-            {/* Dropzone */}
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragActive(true);
-              }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragActive(false);
-                if (e.dataTransfer.files) processFiles(e.dataTransfer.files);
-              }}
-              className={cn(
-                "mt-5 flex flex-col items-center justify-center gap-3 rounded-[22px] border-2 border-dashed p-8 text-center transition-colors",
-                dragActive
-                  ? "border-wise-leaf bg-wise-bright/20"
-                  : "border-wise-forest/20 bg-canvas/80"
-              )}
+        <div className="mt-5 space-y-5">
+          {/* Primary Action & Collapsible Uploader */}
+          <div className="ownet-card overflow-hidden rounded-[24px] bg-surface">
+            <button
+              type="button"
+              onClick={() => setUploadPanelOpen((v) => !v)}
+              aria-expanded={uploadPanelOpen}
+              className="flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left transition-colors hover:bg-stone/40 sm:p-5"
             >
-              <span className="flex size-13 items-center justify-center rounded-2xl bg-wise-bright text-wise-forest">
-                <Upload className="size-6" aria-hidden="true" />
-              </span>
-              <div className="space-y-1">
-                <p className="font-display text-base font-bold text-wise-forest">
-                  {compressing
-                    ? "Comprimiendo y convirtiendo a WebP..."
-                    : "Arrastra tus fotos aquí o pulsa para seleccionarlas"}
-                </p>
-                <p className="text-xs text-muted">
-                  Puedes seleccionar varias fotos a la vez. Se mostrarán los KB ahorrados antes de publicar.
-                </p>
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="visually-hidden"
-                onChange={(e) => {
-                  if (e.target.files) processFiles(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="min-h-[42px] cursor-pointer rounded-full bg-wise-forest px-5 py-2 text-xs font-bold text-wise-bright hover:bg-wise-forest-soft"
-              >
-                Elegir fotos desde mi dispositivo
-              </button>
-            </div>
-
-            {photoMessage && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="mt-4 rounded-2xl bg-wise-bright/40 px-4 py-3 text-xs font-semibold text-wise-forest"
-              >
-                {photoMessage}
-              </div>
-            )}
-
-            {/* Converted WebP Preview Queue */}
-            {pendingItems.length > 0 && (
-              <div className="mt-6 space-y-4">
-                <h3 className="font-display text-base font-extrabold text-wise-forest">
-                  Fotos convertidas listas para publicar ({pendingItems.length})
-                </h3>
-                <div className="grid gap-5 lg:grid-cols-2">
-                  {pendingItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex flex-col gap-4 rounded-[22px] border border-wise-forest/12 bg-canvas p-4 sm:flex-row"
-                    >
-                      <div className="relative aspect-16/10 w-full shrink-0 overflow-hidden rounded-xl bg-stone sm:w-44">
-                        <img
-                          src={item.result.dataUrl}
-                          alt={item.title}
-                          className="h-full w-full object-cover"
-                        />
-                        <span className="absolute top-2 left-2 rounded-full bg-wise-forest/85 px-2 py-0.5 font-mono text-[10px] font-bold text-wise-bright">
-                          -{item.result.savingsPct}% WebP
-                        </span>
-                      </div>
-
-                      <div className="flex flex-1 flex-col justify-between gap-3">
-                        <div className="space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="font-mono text-[11px] font-semibold text-muted">
-                              {item.result.originalKb} KB →{" "}
-                              <span className="text-wise-forest font-bold">
-                                {item.result.webpKb} KB
-                              </span>{" "}
-                              · {item.result.width}×{item.result.height}px
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPendingItems((prev) =>
-                                  prev.filter((i) => i.id !== item.id)
-                                )
-                              }
-                              aria-label="Descartar"
-                              className="cursor-pointer rounded-full p-1 text-muted hover:bg-stone hover:text-ink"
-                            >
-                              <X className="size-4" aria-hidden="true" />
-                            </button>
-                          </div>
-
-                          <Input
-                            type="text"
-                            value={item.title}
-                            onChange={(e) =>
-                              setPendingItems((prev) =>
-                                prev.map((i) =>
-                                  i.id === item.id
-                                    ? { ...i, title: e.target.value }
-                                    : i
-                                )
-                              )
-                            }
-                            placeholder="Título descriptivo para SEO"
-                            className="h-10 text-xs font-semibold"
-                          />
-
-                          <div className="grid grid-cols-2 gap-2">
-                            <Select
-                              value={item.serviceId}
-                              onValueChange={(val) => {
-                                if (!val) return;
-                                setPendingItems((prev) =>
-                                  prev.map((i) =>
-                                    i.id === item.id
-                                      ? {
-                                          ...i,
-                                          serviceId: String(val) as ServiceId,
-                                        }
-                                      : i
-                                  )
-                                );
-                              }}
-                              items={dict.servicesSection.items.map((srv) => ({
-                                value: srv.id,
-                                label: srv.title,
-                              }))}
-                            >
-                              <SelectTrigger className="h-9 px-2.5 text-[11px]">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {dict.servicesSection.items.map((srv) => (
-                                  <SelectItem key={srv.id} value={srv.id}>
-                                    {srv.title}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-
-                            <Select
-                              value={item.town}
-                              onValueChange={(val) => {
-                                if (!val) return;
-                                setPendingItems((prev) =>
-                                  prev.map((i) =>
-                                    i.id === item.id
-                                      ? { ...i, town: String(val) }
-                                      : i
-                                  )
-                                );
-                              }}
-                              items={COVERAGE_ZONES.map((z) => ({
-                                value: z.name,
-                                label: z.name,
-                              }))}
-                            >
-                              <SelectTrigger className="h-9 px-2.5 text-[11px]">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {COVERAGE_ZONES.map((z) => (
-                                  <SelectItem key={z.slug} value={z.name}>
-                                    {z.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={item.uploading}
-                            onClick={() => handlePublishItem(item)}
-                            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-wise-bright px-4 py-1.5 text-xs font-bold text-wise-forest hover:bg-wise-bright-hover disabled:opacity-60"
-                          >
-                            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                            <span>
-                              {item.uploading
-                                ? "Subiendo..."
-                                : "Publicar WebP en la web"}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              recompressItem(item.id, quality, maxDimension)
-                            }
-                            className="cursor-pointer rounded-full bg-stone px-3 py-1.5 text-[11px] font-semibold text-wise-forest hover:bg-stone-deep"
-                          >
-                            Re-comprimir ({quality}%)
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadWebP(item)}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-stone px-3 py-1.5 text-[11px] font-semibold text-wise-forest hover:bg-stone-deep"
-                          >
-                            <Download className="size-3" aria-hidden="true" />
-                            <span>.webp</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-wise-bright text-wise-forest">
+                  <Upload className="size-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-display text-sm font-extrabold text-wise-forest sm:text-base">
+                    Subir fotos nuevas (conversión automática a WebP)
+                  </p>
+                  <p className="text-xs text-muted">
+                    Calidad {quality}% · Máx. {maxDimension} px
+                  </p>
                 </div>
+              </div>
+              <ChevronDown
+                className={cn(
+                  "size-5 shrink-0 text-wise-forest/75 transition-transform duration-200",
+                  uploadPanelOpen && "rotate-180"
+                )}
+                aria-hidden="true"
+              />
+            </button>
+
+            {uploadPanelOpen && (
+              <div className="space-y-4 border-t border-stone p-4 sm:p-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <label className="flex flex-col gap-1.5 text-xs font-bold text-wise-forest">
+                    <span>Calidad WebP: {quality}%</span>
+                    <input
+                      type="range"
+                      min={50}
+                      max={95}
+                      step={1}
+                      value={quality}
+                      onChange={(e) => setQuality(Number(e.target.value))}
+                      className="w-40 accent-wise-forest"
+                    />
+                  </label>
+
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="webp-max-dim">Resolución máx.</Label>
+                    <Select
+                      value={String(maxDimension)}
+                      onValueChange={(val) => {
+                        if (val) setMaxDimension(Number(val));
+                      }}
+                      items={[
+                        { value: "1200", label: "1200 px (Ultra rápida)" },
+                        { value: "1600", label: "1600 px (Recomendada)" },
+                        { value: "1920", label: "1920 px (Alta nitidez)" },
+                      ]}
+                    >
+                      <SelectTrigger
+                        id="webp-max-dim"
+                        className="h-10 min-w-[190px] bg-canvas text-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1200">1200 px (Ultra rápida)</SelectItem>
+                        <SelectItem value="1600">1600 px (Recomendada)</SelectItem>
+                        <SelectItem value="1920">1920 px (Alta nitidez)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragActive(true);
+                  }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragActive(false);
+                    if (e.dataTransfer.files) processFiles(e.dataTransfer.files);
+                  }}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-2.5 rounded-[20px] border-2 border-dashed p-6 text-center transition-colors sm:p-8",
+                    dragActive
+                      ? "border-wise-leaf bg-wise-bright/20"
+                      : "border-wise-forest/20 bg-canvas/80"
+                  )}
+                >
+                  <p className="font-display text-sm font-bold text-wise-forest sm:text-base">
+                    {compressing
+                      ? "Comprimiendo a WebP..."
+                      : "Arrastra tus fotos o selecciónalas desde el dispositivo"}
+                  </p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="visually-hidden"
+                    onChange={(e) => {
+                      if (e.target.files) processFiles(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-wise-forest px-5 py-2 text-xs font-bold text-wise-bright hover:bg-wise-forest-soft"
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    <span>Elegir fotos</span>
+                  </button>
+                </div>
+
+                {pendingItems.length > 0 && (
+                  <div className="space-y-3 pt-2">
+                    <h3 className="font-display text-sm font-extrabold text-wise-forest">
+                      Listas para publicar ({pendingItems.length})
+                    </h3>
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      {pendingItems.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex flex-col gap-3 rounded-[20px] border border-wise-forest/12 bg-canvas p-3.5 sm:flex-row"
+                        >
+                          <div className="relative aspect-16/10 w-full shrink-0 overflow-hidden rounded-xl bg-stone sm:w-40">
+                            <img
+                              src={item.result.dataUrl}
+                              alt={item.title}
+                              className="h-full w-full object-cover"
+                            />
+                            <span className="absolute top-2 left-2 rounded-full bg-wise-forest/88 px-2 py-0.5 font-mono text-[10px] font-bold text-wise-bright">
+                              -{item.result.savingsPct}% WebP
+                            </span>
+                          </div>
+
+                          <div className="flex flex-1 flex-col justify-between gap-2.5">
+                            <div className="space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="font-mono text-[11px] font-semibold text-muted">
+                                  {item.result.originalKb} KB →{" "}
+                                  <span className="font-bold text-wise-forest">
+                                    {item.result.webpKb} KB
+                                  </span>
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPendingItems((prev) =>
+                                      prev.filter((i) => i.id !== item.id)
+                                    )
+                                  }
+                                  aria-label="Descartar"
+                                  className="cursor-pointer rounded-full p-1 text-muted hover:bg-stone hover:text-ink"
+                                >
+                                  <X className="size-4" aria-hidden="true" />
+                                </button>
+                              </div>
+
+                              <Input
+                                type="text"
+                                value={item.title}
+                                onChange={(e) =>
+                                  setPendingItems((prev) =>
+                                    prev.map((i) =>
+                                      i.id === item.id
+                                        ? { ...i, title: e.target.value }
+                                        : i
+                                    )
+                                  )
+                                }
+                                placeholder="Título descriptivo"
+                                className="h-9 text-xs font-semibold"
+                              />
+
+                              <div className="grid grid-cols-2 gap-2">
+                                <Select
+                                  value={item.serviceId}
+                                  onValueChange={(val) => {
+                                    if (!val) return;
+                                    setPendingItems((prev) =>
+                                      prev.map((i) =>
+                                        i.id === item.id
+                                          ? {
+                                              ...i,
+                                              serviceId: String(val) as ServiceId,
+                                            }
+                                          : i
+                                      )
+                                    );
+                                  }}
+                                  items={dict.servicesSection.items.map((srv) => ({
+                                    value: srv.id,
+                                    label: srv.title,
+                                  }))}
+                                >
+                                  <SelectTrigger className="h-9 px-2.5 text-[11px]">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {dict.servicesSection.items.map((srv) => (
+                                      <SelectItem key={srv.id} value={srv.id}>
+                                        {srv.title}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+
+                                <Select
+                                  value={item.town}
+                                  onValueChange={(val) => {
+                                    if (!val) return;
+                                    setPendingItems((prev) =>
+                                      prev.map((i) =>
+                                        i.id === item.id
+                                          ? { ...i, town: String(val) }
+                                          : i
+                                      )
+                                    );
+                                  }}
+                                  items={COVERAGE_ZONES.map((z) => ({
+                                    value: z.name,
+                                    label: z.name,
+                                  }))}
+                                >
+                                  <SelectTrigger className="h-9 px-2.5 text-[11px]">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {COVERAGE_ZONES.map((z) => (
+                                      <SelectItem key={z.slug} value={z.name}>
+                                        {z.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={item.uploading}
+                                onClick={() => handlePublishItem(item)}
+                                className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full bg-wise-bright px-3.5 py-1 text-xs font-bold text-wise-forest hover:bg-wise-bright-hover disabled:opacity-60"
+                              >
+                                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                <span>
+                                  {item.uploading ? "Subiendo..." : "Publicar"}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  recompressItem(item.id, quality, maxDimension)
+                                }
+                                className="cursor-pointer rounded-full bg-stone px-3 py-1 text-[11px] font-semibold text-wise-forest hover:bg-stone-deep"
+                              >
+                                {quality}%
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadWebP(item)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-stone px-3 py-1 text-[11px] font-semibold text-wise-forest hover:bg-stone-deep"
+                              >
+                                <Download className="size-3" aria-hidden="true" />
+                                <span>.webp</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* Existing Gallery Photos Manager */}
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-xl font-extrabold text-wise-forest">
-                Galería publicada ({photos.length})
-              </h2>
+          {photoMessage && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-2xl border border-wise-forest/12 bg-wise-bright/35 px-4 py-3 text-xs font-semibold text-wise-forest"
+            >
+              {photoMessage}
+            </div>
+          )}
+
+          {/* Custom Category & Search Filter Bar */}
+          <div className="ownet-card space-y-3 rounded-[22px] bg-surface p-4">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full bg-wise-bright px-4 py-2 text-xs font-bold text-wise-forest shadow-xs hover:bg-wise-bright-hover"
+                onClick={() => setPhotoCategoryFilter("all")}
+                className={cn(
+                  "shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
+                  photoCategoryFilter === "all"
+                    ? "bg-wise-forest text-wise-bright"
+                    : "bg-stone text-wise-forest hover:bg-stone-deep"
+                )}
               >
-                <Plus className="size-4" aria-hidden="true" />
-                <span>Crear nueva foto</span>
+                Todas ({photos.length})
               </button>
+              {dict.servicesSection.items.map((srv) => {
+                const count = photos.filter((p) => p.service_id === srv.id).length;
+                return (
+                  <button
+                    key={srv.id}
+                    type="button"
+                    onClick={() => setPhotoCategoryFilter(srv.id)}
+                    className={cn(
+                      "shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
+                      photoCategoryFilter === srv.id
+                        ? "bg-wise-forest text-wise-bright"
+                        : "bg-stone text-wise-forest hover:bg-stone-deep"
+                    )}
+                  >
+                    {SHORT_SERVICE_LABELS[srv.id]} ({count})
+                  </button>
+                );
+              })}
             </div>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {photos.map((photo) => {
+
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  placeholder="Buscar por título o pueblo..."
+                  value={photoSearch}
+                  onChange={(e) => setPhotoSearch(e.target.value)}
+                  className="h-10 bg-canvas pl-9 text-xs"
+                />
+              </div>
+
+              <Select
+                value={photoVisibilityFilter}
+                onValueChange={(val) => {
+                  if (val)
+                    setPhotoVisibilityFilter(val as "all" | "visible" | "hidden");
+                }}
+                items={[
+                  { value: "all", label: "Visibilidad: Todas" },
+                  { value: "visible", label: "Solo visibles" },
+                  { value: "hidden", label: "Solo ocultas" },
+                ]}
+              >
+                <SelectTrigger className="h-10 bg-canvas text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Visibilidad: Todas</SelectItem>
+                  <SelectItem value="visible">Solo visibles</SelectItem>
+                  <SelectItem value="hidden">Solo ocultas</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={photoTownFilter}
+                onValueChange={(val) => {
+                  if (val) setPhotoTownFilter(String(val));
+                }}
+                items={[
+                  { value: "all", label: "Todas las poblaciones" },
+                  ...COVERAGE_ZONES.map((z) => ({ value: z.name, label: z.name })),
+                ]}
+              >
+                <SelectTrigger className="h-10 bg-canvas text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las poblaciones</SelectItem>
+                  {COVERAGE_ZONES.map((z) => (
+                    <SelectItem key={z.slug} value={z.name}>
+                      {z.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {hasPhotoFilters && (
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>
+                  Mostrando {filteredPhotos.length} de {photos.length} fotos
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhotoCategoryFilter("all");
+                    setPhotoVisibilityFilter("all");
+                    setPhotoTownFilter("all");
+                    setPhotoSearch("");
+                  }}
+                  className="cursor-pointer font-bold text-wise-forest hover:underline"
+                >
+                  Limpiar filtros
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Photo Cards Grid */}
+          {filteredPhotos.length === 0 ? (
+            <div className="ownet-card rounded-[22px] bg-surface p-8 text-center text-sm text-muted">
+              No hay fotos que coincidan con los filtros.
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredPhotos.map((photo) => {
                 const isEditing = editingPhotoId === photo.id;
                 const isConfirmingDelete = confirmDeletePhotoId === photo.id;
                 const srvTitle =
-                  dict.servicesSection.items.find(
-                    (s) => s.id === photo.service_id
-                  )?.title ?? photo.service_id;
+                  dict.servicesSection.items.find((s) => s.id === photo.service_id)
+                    ?.title ?? photo.service_id;
 
                 return (
                   <div
                     key={photo.id}
                     className={cn(
                       "ownet-card flex flex-col overflow-hidden rounded-[22px] bg-surface",
-                      !photo.published && !isEditing && "opacity-65"
+                      !photo.published && !isEditing && "opacity-70"
                     )}
                   >
                     <div className="relative aspect-16/10 bg-stone">
@@ -1118,7 +1540,8 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                               <Select
                                 value={editPhotoService}
                                 onValueChange={(val) => {
-                                  if (val) setEditPhotoService(String(val) as ServiceId);
+                                  if (val)
+                                    setEditPhotoService(String(val) as ServiceId);
                                 }}
                                 items={dict.servicesSection.items.map((srv) => ({
                                   value: srv.id,
@@ -1194,7 +1617,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                             onClick={() => handleSavePhotoEdit(photo)}
                             className="cursor-pointer rounded-full bg-wise-bright px-4 py-1.5 text-xs font-bold text-wise-forest hover:bg-wise-bright-hover disabled:opacity-60"
                           >
-                            {editPhotoSaving ? "Guardando..." : "Guardar cambios"}
+                            {editPhotoSaving ? "Guardando..." : "Guardar"}
                           </button>
                         </div>
                       </div>
@@ -1213,7 +1636,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                             <button
                               type="button"
                               onClick={() => startEditPhoto(photo)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-wise-bright/60 px-3 py-1.5 text-xs font-bold text-wise-forest hover:bg-wise-bright"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-wise-bright/55 px-3 py-1.5 text-xs font-bold text-wise-forest hover:bg-wise-bright"
                             >
                               <Pencil className="size-3.5" aria-hidden="true" />
                               <span>Editar</span>
@@ -1237,7 +1660,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                               <button
                                 type="button"
                                 onClick={() => handleDeletePhoto(photo)}
-                                className="cursor-pointer rounded-full bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700"
+                                className="cursor-pointer rounded-full bg-alert px-3 py-1.5 text-xs font-bold text-white hover:bg-alert-hover"
                               >
                                 Confirmar
                               </button>
@@ -1253,7 +1676,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                             <button
                               type="button"
                               onClick={() => setConfirmDeletePhotoId(photo.id)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-alert-border/45 bg-alert-soft px-3 py-1.5 text-xs font-semibold text-alert hover:bg-alert-border/25"
                             >
                               <Trash2 className="size-3.5" aria-hidden="true" />
                               <span>Eliminar</span>
@@ -1266,74 +1689,369 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                 );
               })}
             </div>
-          </div>
+          )}
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 2: REVIEWS MODERATION & GOOGLE REVIEWS IMPORTER                   */}
+      {/* TAB 2: ANTES / DESPUÉS (CUSTOM CASE & STATUS FILTERS)                 */}
       {/* ===================================================================== */}
-      {tab === "reviews" && (
-        <div className="mt-6 space-y-6">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  { id: "all", label: `Todas (${reviews.length})` },
-                  { id: "pending", label: `Pendientes (${pendingCount})` },
-                  { id: "approved", label: `Publicadas (${approvedCount})` },
-                  { id: "rejected", label: `Ocultas (${rejectedCount})` },
-                ] as const
-              ).map((f) => (
+      {tab === "before-after" && (
+        <div className="mt-5 space-y-5">
+          {/* Custom Filter Bar */}
+          <div className="ownet-card flex flex-col gap-3 rounded-[22px] bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] lg:pb-0">
+              <button
+                type="button"
+                onClick={() => setBaFilterCase("all")}
+                className={cn(
+                  "shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
+                  baFilterCase === "all"
+                    ? "bg-wise-forest text-wise-bright"
+                    : "bg-stone text-wise-forest hover:bg-stone-deep"
+                )}
+              >
+                Todos (3)
+              </button>
+              {dict.beforeAfterSection.cases.map((baCase) => (
                 <button
-                  key={f.id}
+                  key={baCase.id}
                   type="button"
-                  onClick={() => setReviewFilter(f.id)}
+                  onClick={() => setBaFilterCase(baCase.id)}
                   className={cn(
-                    "cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold transition-colors",
-                    reviewFilter === f.id
+                    "shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
+                    baFilterCase === baCase.id
                       ? "bg-wise-forest text-wise-bright"
-                      : "bg-surface text-wise-forest hover:bg-stone"
+                      : "bg-stone text-wise-forest hover:bg-stone-deep"
                   )}
                 >
-                  {f.label}
+                  {baCase.tabLabel}
                 </button>
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowGoogleForm((o) => !o)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-wise-bright px-4 py-2 text-xs font-bold text-wise-forest hover:bg-wise-bright-hover"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              <span>Importar reseña real de Google</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <Select
+                value={baFilterStatus}
+                onValueChange={(val) => {
+                  if (val)
+                    setBaFilterStatus(val as "all" | "custom" | "default");
+                }}
+                items={[
+                  { value: "all", label: "Estado: Todos" },
+                  { value: "custom", label: "Personalizados" },
+                  { value: "default", label: "Originales" },
+                ]}
+              >
+                <SelectTrigger className="h-9 min-w-[160px] bg-canvas text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Estado: Todos</SelectItem>
+                  <SelectItem value="custom">Personalizados</SelectItem>
+                  <SelectItem value="default">Originales</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          {pendingCount > 0 && reviewFilter !== "pending" && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-pastel-amber/60 px-4 py-3 text-xs font-semibold text-wise-forest">
-              <span>
-                Tienes {pendingCount}{" "}
-                {pendingCount === 1
-                  ? "reseña pendiente de revisión"
-                  : "reseñas pendientes de revisión"}{" "}
-                enviadas desde la web.
-              </span>
-              <button
-                type="button"
-                onClick={() => setReviewFilter("pending")}
-                className="cursor-pointer rounded-full bg-wise-forest px-3.5 py-1.5 text-xs font-bold text-wise-bright"
-              >
-                Revisar ahora
-              </button>
+          {baMessage && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-2xl border border-wise-forest/12 bg-wise-bright/35 px-4 py-3 text-xs font-semibold text-wise-forest"
+            >
+              {baMessage}
             </div>
           )}
+
+          {filteredBaCases.length === 0 ? (
+            <div className="ownet-card rounded-[22px] bg-surface p-8 text-center text-sm text-muted">
+              No hay casos que coincidan con este filtro.
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {filteredBaCases.map((baCase) => {
+                const record =
+                  baMedia[baCase.id] ?? DEFAULT_BEFORE_AFTER_MEDIA[baCase.id];
+                const isCustomized =
+                  record.before_image_url !==
+                    DEFAULT_BEFORE_AFTER_MEDIA[baCase.id].before_image_url ||
+                  record.after_image_url !==
+                    DEFAULT_BEFORE_AFTER_MEDIA[baCase.id].after_image_url;
+
+                return (
+                  <div
+                    key={baCase.id}
+                    className="ownet-card space-y-5 rounded-[24px] bg-surface p-4 sm:p-6"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone pb-3.5">
+                      <div>
+                        <span className="rounded-full bg-wise-bright/55 px-2.5 py-0.5 font-mono text-[10px] font-bold text-wise-forest uppercase">
+                          {isCustomized ? "Personalizado" : "Original"}
+                        </span>
+                        <h3 className="mt-1 font-display text-base font-extrabold text-wise-forest sm:text-lg">
+                          {baCase.tabLabel} · {baCase.locationTag}
+                        </h3>
+                      </div>
+
+                      {isCustomized && (
+                        <button
+                          type="button"
+                          disabled={baBusyKey === `${baCase.id}-reset`}
+                          onClick={() => handleBaResetCase(baCase.id)}
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-stone px-3.5 py-1.5 text-xs font-bold text-wise-forest hover:bg-stone-deep disabled:opacity-60"
+                        >
+                          <RotateCcw className="size-3.5" aria-hidden="true" />
+                          <span>Restaurar originales</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid items-start gap-5 lg:grid-cols-12">
+                      <div className="grid gap-3.5 sm:grid-cols-2 lg:col-span-6">
+                        <div className="space-y-2.5 rounded-2xl border border-wise-forest/12 bg-canvas p-3">
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-[11px] font-bold text-wise-forest uppercase">
+                              Foto ANTES
+                            </span>
+                            {baBusyKey === `${baCase.id}-before` && (
+                              <span className="text-[11px] font-semibold text-wise-leaf">
+                                Subiendo...
+                              </span>
+                            )}
+                          </div>
+                          <div className="aspect-16/10 overflow-hidden rounded-xl bg-stone">
+                            <img
+                              src={record.before_image_url}
+                              alt={`Antes — ${baCase.tabLabel}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label
+                              htmlFor={`ba-${baCase.id}-before`}
+                              className="text-[11px]"
+                            >
+                              Cambiar ANTES → WebP
+                            </Label>
+                            <Input
+                              id={`ba-${baCase.id}-before`}
+                              type="file"
+                              accept="image/*"
+                              disabled={Boolean(baBusyKey)}
+                              onChange={(e) => {
+                                handleBaImageUpload(
+                                  baCase.id,
+                                  "before",
+                                  e.target.files?.[0]
+                                );
+                                e.target.value = "";
+                              }}
+                              className="h-auto bg-surface px-2.5 py-2 text-[11px]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2.5 rounded-2xl border border-wise-forest/12 bg-canvas p-3">
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-[11px] font-bold text-wise-forest uppercase">
+                              Foto DESPUÉS
+                            </span>
+                            {baBusyKey === `${baCase.id}-after` && (
+                              <span className="text-[11px] font-semibold text-wise-leaf">
+                                Subiendo...
+                              </span>
+                            )}
+                          </div>
+                          <div className="aspect-16/10 overflow-hidden rounded-xl bg-stone">
+                            <img
+                              src={record.after_image_url}
+                              alt={`Después — ${baCase.tabLabel}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label
+                              htmlFor={`ba-${baCase.id}-after`}
+                              className="text-[11px]"
+                            >
+                              Cambiar DESPUÉS → WebP
+                            </Label>
+                            <Input
+                              id={`ba-${baCase.id}-after`}
+                              type="file"
+                              accept="image/*"
+                              disabled={Boolean(baBusyKey)}
+                              onChange={(e) => {
+                                handleBaImageUpload(
+                                  baCase.id,
+                                  "after",
+                                  e.target.files?.[0]
+                                );
+                                e.target.value = "";
+                              }}
+                              className="h-auto bg-surface px-2.5 py-2 text-[11px]"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 lg:col-span-6">
+                        <p className="font-mono text-[11px] font-bold text-muted uppercase">
+                          Vista previa interactiva
+                        </p>
+                        <BeforeAfterSlider
+                          key={`${baCase.id}-${record.updated_at}`}
+                          beforeImg={record.before_image_url}
+                          afterImg={record.after_image_url}
+                          beforeAlt={baCase.beforeAlt}
+                          afterAlt={baCase.afterAlt}
+                          beforeLabel={baCase.beforeLabel}
+                          afterLabel={baCase.afterLabel}
+                          ariaLabel={`Vista previa ${baCase.tabLabel}`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 3: RESEÑAS (STATUS + SOURCE + SERVICE + SEARCH FILTERS)           */}
+      {/* ===================================================================== */}
+      {tab === "reviews" && (
+        <div className="mt-5 space-y-5">
+          {/* Custom Filter Bar */}
+          <div className="ownet-card space-y-3 rounded-[22px] bg-surface p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:pb-0">
+                {(
+                  [
+                    { id: "all", label: `Todas (${reviews.length})` },
+                    { id: "pending", label: `Pendientes (${pendingCount})` },
+                    { id: "approved", label: `Publicadas (${approvedCount})` },
+                    { id: "rejected", label: `Ocultas (${rejectedCount})` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setReviewFilter(f.id)}
+                    className={cn(
+                      "shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
+                      reviewFilter === f.id
+                        ? "bg-wise-forest text-wise-bright"
+                        : "bg-stone text-wise-forest hover:bg-stone-deep"
+                    )}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowGoogleForm((o) => !o)}
+                className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-wise-bright px-4 py-1.5 text-xs font-bold text-wise-forest hover:bg-wise-bright-hover"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                <span>Añadir reseña Google</span>
+              </button>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  placeholder="Buscar autor, texto o pueblo..."
+                  value={reviewSearch}
+                  onChange={(e) => setReviewSearch(e.target.value)}
+                  className="h-10 bg-canvas pl-9 text-xs"
+                />
+              </div>
+
+              <Select
+                value={reviewSourceFilter}
+                onValueChange={(val) => {
+                  if (val) setReviewSourceFilter(val as "all" | "google" | "web");
+                }}
+                items={[
+                  { value: "all", label: "Origen: Todos" },
+                  { value: "google", label: "Google Maps" },
+                  { value: "web", label: "Web" },
+                ]}
+              >
+                <SelectTrigger className="h-10 bg-canvas text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Origen: Todos</SelectItem>
+                  <SelectItem value="google">Google Maps</SelectItem>
+                  <SelectItem value="web">Web</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={reviewServiceFilter}
+                onValueChange={(val) => {
+                  if (val) setReviewServiceFilter(String(val));
+                }}
+                items={[
+                  { value: "all", label: "Todos los servicios" },
+                  ...dict.servicesSection.items.map((srv) => ({
+                    value: srv.title,
+                    label: srv.title,
+                  })),
+                ]}
+              >
+                <SelectTrigger className="h-10 bg-canvas text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos los servicios</SelectItem>
+                  {dict.servicesSection.items.map((srv) => (
+                    <SelectItem key={srv.id} value={srv.title}>
+                      {srv.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {hasReviewFilters && (
+              <div className="flex items-center justify-between text-xs font-medium text-muted">
+                <span>
+                  Mostrando {filteredReviews.length} de {reviews.length} reseñas
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReviewFilter("all");
+                    setReviewSourceFilter("all");
+                    setReviewServiceFilter("all");
+                    setReviewSearch("");
+                  }}
+                  className="cursor-pointer font-bold text-wise-forest hover:underline"
+                >
+                  Limpiar filtros
+                </button>
+              </div>
+            )}
+          </div>
 
           {reviewMessage && (
             <div
               role="status"
-              className="rounded-2xl bg-wise-bright/40 px-4 py-3 text-xs font-semibold text-wise-forest"
+              className="rounded-2xl border border-wise-forest/12 bg-wise-bright/35 px-4 py-3 text-xs font-semibold text-wise-forest"
             >
               {reviewMessage}
             </div>
@@ -1342,16 +2060,16 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
           {showGoogleForm && (
             <form
               onSubmit={handleAddGoogleReview}
-              className="ownet-card space-y-4 rounded-[24px] bg-surface p-6"
+              className="ownet-card space-y-3.5 rounded-[24px] bg-surface p-5 sm:p-6"
             >
-              <h3 className="font-display text-lg font-extrabold text-wise-forest">
+              <h3 className="font-display text-base font-extrabold text-wise-forest">
                 Añadir reseña real de Google Maps
               </h3>
-              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Input
                   type="text"
                   required
-                  placeholder="Nombre del cliente en Google"
+                  placeholder="Nombre del cliente"
                   value={gName}
                   onChange={(e) => setGName(e.target.value)}
                   className="h-10 bg-canvas text-xs font-semibold"
@@ -1361,10 +2079,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                   onValueChange={(val) => {
                     if (val) setGTown(String(val));
                   }}
-                  items={COVERAGE_ZONES.map((z) => ({
-                    value: z.name,
-                    label: z.name,
-                  }))}
+                  items={COVERAGE_ZONES.map((z) => ({ value: z.name, label: z.name }))}
                 >
                   <SelectTrigger className="h-10 bg-canvas text-xs">
                     <SelectValue />
@@ -1422,7 +2137,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
               </div>
               <Input
                 type="text"
-                placeholder="Resumen corto opcional (ej. Fin de obra impecable)"
+                placeholder="Resumen corto opcional"
                 value={gHighlight}
                 onChange={(e) => setGHighlight(e.target.value)}
                 className="h-10 bg-canvas text-xs font-semibold"
@@ -1430,7 +2145,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
               <Textarea
                 required
                 rows={3}
-                placeholder="Texto exacto de la reseña en Google Maps..."
+                placeholder="Texto exacto de la reseña..."
                 value={gQuote}
                 onChange={(e) => setGQuote(e.target.value)}
                 className="bg-canvas text-xs font-medium"
@@ -1447,13 +2162,13 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                   type="submit"
                   className="cursor-pointer rounded-full bg-wise-forest px-5 py-2 text-xs font-bold text-wise-bright"
                 >
-                  Publicar reseña de Google
+                  Publicar
                 </button>
               </div>
             </form>
           )}
 
-          {/* Review Cards Queue */}
+          {/* Reviews List */}
           <div className="space-y-3">
             {filteredReviews.length === 0 ? (
               <div className="ownet-card rounded-[22px] bg-surface p-8 text-center text-sm text-muted">
@@ -1467,10 +2182,10 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                 return (
                   <div
                     key={rev.id}
-                    className="ownet-card rounded-[22px] bg-surface p-5"
+                    className="ownet-card rounded-[22px] bg-surface p-4 sm:p-5"
                   >
                     {isEditing ? (
-                      <div className="space-y-3.5">
+                      <div className="space-y-3">
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                           <Input
                             type="text"
@@ -1578,7 +2293,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                             onClick={() => handleSaveReviewEdit(rev.id)}
                             className="cursor-pointer rounded-full bg-wise-bright px-5 py-2 text-xs font-bold text-wise-forest hover:bg-wise-bright-hover disabled:opacity-60"
                           >
-                            {editRevSaving ? "Guardando..." : "Guardar cambios"}
+                            {editRevSaving ? "Guardando..." : "Guardar"}
                           </button>
                         </div>
                       </div>
@@ -1593,11 +2308,11 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                               className={cn(
                                 "rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase",
                                 rev.source === "google"
-                                  ? "bg-blue-50 text-blue-800"
+                                  ? "border border-wise-moss/25 bg-[#E2ECE6] text-wise-forest"
                                   : "bg-stone text-wise-forest"
                               )}
                             >
-                              {rev.source === "google" ? "Google Maps" : "Web"}
+                              {rev.source === "google" ? "Google" : "Web"}
                             </span>
                             <span
                               className={cn(
@@ -1605,8 +2320,8 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                                 rev.status === "approved"
                                   ? "bg-wise-bright/60 text-wise-forest"
                                   : rev.status === "pending"
-                                    ? "bg-pastel-amber/70 text-wise-forest"
-                                    : "bg-red-50 text-red-700"
+                                    ? "border border-wise-moss/25 bg-[#DCE8E1] text-wise-forest"
+                                    : "border border-alert-border/45 bg-alert-soft text-alert"
                               )}
                             >
                               {rev.status === "approved"
@@ -1667,7 +2382,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteReview(rev.id)}
-                                className="cursor-pointer rounded-full bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700"
+                                className="cursor-pointer rounded-full bg-alert px-3.5 py-2 text-xs font-bold text-white hover:bg-alert-hover"
                               >
                                 Confirmar
                               </button>
@@ -1683,7 +2398,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteReviewId(rev.id)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-alert-border/45 bg-alert-soft px-3.5 py-2 text-xs font-bold text-alert hover:bg-alert-border/25"
                             >
                               <Trash2 className="size-3.5" aria-hidden="true" />
                               Eliminar
@@ -1701,40 +2416,71 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 3: BRAND LOGO SUITE (STRICTLY 3 COLORS, DOWNLOADABLE .SVG)        */}
+      {/* TAB 4: LOGOS SVG (CUSTOM FORMAT & TONE FILTERS)                       */}
       {/* ===================================================================== */}
       {tab === "brand" && (
-        <div className="mt-6 space-y-6">
-          <div className="ownet-card flex flex-col justify-between gap-4 rounded-[26px] bg-surface p-6 sm:flex-row sm:items-center">
-            <div className="space-y-1">
-              <h2 className="font-display text-xl font-extrabold text-wise-forest">
-                Identidad Visual Ownet · Suite de Logos SVG
-              </h2>
-              <p className="text-xs text-muted">
-                Trébol de 4 hojas blanco dentro de gota y media luna. Solo verde oscuro oficial y blanco puro de <code>globals.css</code>.
-              </p>
+        <div className="mt-5 space-y-5">
+          <div className="ownet-card flex flex-col gap-3 rounded-[22px] bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] lg:pb-0">
+              {(
+                [
+                  { id: "all", label: `Todos (${BRAND_SVG_ASSETS.length})` },
+                  { id: "icon", label: "Solo isotipo" },
+                  { id: "vertical", label: "Vertical" },
+                  { id: "horizontal", label: "Horizontal" },
+                  { id: "social", label: "Redes y Web" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setBrandFormatFilter(f.id)}
+                  className={cn(
+                    "shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
+                    brandFormatFilter === f.id
+                      ? "bg-wise-forest text-wise-bright"
+                      : "bg-stone text-wise-forest hover:bg-stone-deep"
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-stone px-3 py-1 text-wise-forest">
-                <span className="size-3 rounded-full bg-[#163300]" aria-hidden="true" />
-                #163300
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-stone px-3 py-1 text-wise-forest">
-                <span className="size-3 rounded-full border border-wise-forest/25 bg-white" aria-hidden="true" />
-                #FFFFFF
-              </span>
+
+            <div className="flex items-center gap-2">
+              <Select
+                value={brandToneFilter}
+                onValueChange={(val) => {
+                  if (val)
+                    setBrandToneFilter(val as "all" | BrandSvgAsset["tone"]);
+                }}
+                items={[
+                  { value: "all", label: "Color: Todos" },
+                  { value: "forest", label: "Verde #163300" },
+                  { value: "white", label: "Blanco #FFFFFF" },
+                ]}
+              >
+                <SelectTrigger className="h-9 min-w-[160px] bg-canvas text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Color: Todos</SelectItem>
+                  <SelectItem value="forest">Verde #163300</SelectItem>
+                  <SelectItem value="white">Blanco #FFFFFF</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {BRAND_SVG_ASSETS.map((asset) => (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredBrands.map((asset) => (
               <div
                 key={asset.file}
                 className="ownet-card flex flex-col overflow-hidden rounded-[22px] bg-surface"
               >
                 <div
                   className={cn(
-                    "flex h-48 items-center justify-center p-6",
+                    "flex h-44 items-center justify-center p-6",
                     asset.darkBg ? "bg-[#163300]" : "bg-[#F5F3EE]"
                   )}
                 >
@@ -1761,12 +2507,206 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-wise-bright px-3.5 py-1.5 text-xs font-bold text-wise-forest hover:bg-wise-bright-hover"
                     >
                       <Download className="size-3.5" aria-hidden="true" />
-                      <span>Descargar .SVG</span>
+                      <span>SVG</span>
                     </a>
                   </div>
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 5: PERFIL (VER Y CAMBIAR CONTRASEÑA DE ACCESO)                    */}
+      {/* ===================================================================== */}
+      {tab === "profile" && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-12">
+          {/* Account Info + View Current Password */}
+          <div className="ownet-card space-y-5 rounded-[24px] bg-surface p-5 sm:p-6 lg:col-span-5">
+            <div className="flex items-center gap-3 border-b border-stone pb-4">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-wise-forest text-wise-bright">
+                <UserCog className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-display text-lg font-extrabold text-wise-forest">
+                  Cuenta administrador
+                </h2>
+                <p className="text-xs text-muted">Acceso al panel de gestión</p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <Label>Correo de acceso</Label>
+                <p className="rounded-xl border border-wise-forest/12 bg-canvas px-3.5 py-2.5 font-mono text-xs font-semibold text-wise-forest">
+                  {authedEmail}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>Rol</Label>
+                  <p className="rounded-xl border border-wise-forest/12 bg-canvas px-3 py-2 text-xs font-bold text-wise-forest">
+                    Administrador
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <Label>Último acceso</Label>
+                  <p className="truncate rounded-xl border border-wise-forest/12 bg-canvas px-3 py-2 text-xs font-medium text-muted">
+                    {formattedLastSignIn}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 border-t border-stone pt-4">
+                <Label htmlFor="profile-current-pw">Contraseña actual</Label>
+                <div className="relative">
+                  <Input
+                    id="profile-current-pw"
+                    readOnly
+                    type={showCurrentPw && sessionPasswordPlain ? "text" : "password"}
+                    value={sessionPasswordPlain ?? "••••••••••••"}
+                    className="h-11 bg-canvas pr-11 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPw((v) => !v)}
+                    aria-label={
+                      showCurrentPw ? "Ocultar contraseña" : "Ver contraseña"
+                    }
+                    aria-pressed={showCurrentPw}
+                    className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-wise-forest/75 transition-colors hover:bg-stone hover:text-wise-forest"
+                  >
+                    {showCurrentPw ? (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {showCurrentPw && !sessionPasswordPlain && (
+                  <p className="rounded-xl border border-wise-moss/25 bg-[#E2ECE6] px-3 py-2 text-[11px] leading-snug font-medium text-wise-forest">
+                    Por seguridad la contraseña guardada está cifrada. Define una nueva a la derecha para actualizarla y poder verla en esta sesión.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Change Password Form */}
+          <div className="ownet-card rounded-[24px] bg-surface p-5 sm:p-6 lg:col-span-7">
+            <div className="flex items-center gap-3 border-b border-stone pb-4">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-wise-bright text-wise-forest">
+                <KeyRound className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-display text-lg font-extrabold text-wise-forest">
+                  Cambiar contraseña
+                </h2>
+                <p className="text-xs text-muted">Mínimo 8 caracteres</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleUpdatePassword} className="mt-5 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="profile-new-pw">Nueva contraseña</Label>
+                  <div className="relative">
+                    <Input
+                      id="profile-new-pw"
+                      type={showNewPw ? "text" : "password"}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      placeholder="Mín. 8 caracteres"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="h-12 bg-canvas pr-11"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPw((v) => !v)}
+                      aria-label={
+                        showNewPw ? "Ocultar contraseña" : "Mostrar contraseña"
+                      }
+                      aria-pressed={showNewPw}
+                      className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-wise-forest/75 transition-colors hover:bg-stone hover:text-wise-forest"
+                    >
+                      {showNewPw ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="profile-confirm-pw">
+                    Confirmar nueva contraseña
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="profile-confirm-pw"
+                      type={showConfirmPw ? "text" : "password"}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      placeholder="Repite la contraseña"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="h-12 bg-canvas pr-11"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPw((v) => !v)}
+                      aria-label={
+                        showConfirmPw
+                          ? "Ocultar contraseña"
+                          : "Mostrar contraseña"
+                      }
+                      aria-pressed={showConfirmPw}
+                      className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-wise-forest/75 transition-colors hover:bg-stone hover:text-wise-forest"
+                    >
+                      {showConfirmPw ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {pwFeedback && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={cn(
+                    "rounded-2xl px-4 py-3 text-xs font-semibold",
+                    pwFeedback.type === "success"
+                      ? "border border-wise-forest/15 bg-wise-bright/40 text-wise-forest"
+                      : "border border-alert-border/55 bg-alert-soft text-alert"
+                  )}
+                >
+                  {pwFeedback.text}
+                </div>
+              )}
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={pwSaving}
+                  className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-wise-bright px-6 py-2.5 text-sm font-bold text-wise-forest shadow-xs transition-colors hover:bg-wise-bright-hover disabled:opacity-60 sm:w-auto"
+                >
+                  <KeyRound className="size-4" aria-hidden="true" />
+                  <span>
+                    {pwSaving ? "Guardando..." : "Guardar nueva contraseña"}
+                  </span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

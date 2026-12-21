@@ -52,13 +52,13 @@ export const de: Dictionary = {
       "Kennen Sie unsere Arbeit bereits? Fügen Sie Ihre Bewertung direkt hier hinzu",
   },
   hero: {
-    eyebrow: "Reinigungsfirma in L'Escala, Alt Empordà & Costa Brava",
+    eyebrow: "Reinigung · L'Escala",
     locationChipLabel: "Sitz: Carrer de Naintré, L'Escala",
     headlinePart1: "Welche",
     headlineAccent: "Reinigung",
     headlinePart2: "braucht Ihre Immobilie heute?",
     subtitle:
-      "Ferienwohnungen, Privathaushalte, Büros, Fenster und Bauendreinigung. Gästewechsel in L'Escala, Sant Martí d'Empúries, Torroella de Montgrí und Sant Pere Pescador. Bauendreinigung auch in Roses, Empuriabrava, Castelló, Figueres und Girona.",
+      "Ferienwohnungen, Häuser, Büros und Glas in L'Escala, Sant Martí, Torroella und Sant Pere Pescador. Bauendreinigung auch in Roses, Empuriabrava, Castelló, Figueres und Girona.",
     primaryCta: "Termin oder Angebot anfordern",
     secondaryCta: "Vorher / Nachher ansehen",
     emailHint: "Kostenlose Vor-Ort-Besichtigung · Antwort in 24 Std.",
