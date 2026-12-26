@@ -68,29 +68,30 @@ const serviceSchema = {
   extraSchema={[serviceSchema]}
 >
   <section class="mx-auto max-w-[1320px] px-4 pt-8 pb-14 sm:px-6 sm:pt-12">
-    <nav aria-label="Breadcrumb" class="mb-6 font-mono text-xs font-semibold text-muted">
+    <nav aria-label="Breadcrumb" class="mb-6 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted">
       <a href="/" class="text-wise-forest hover:underline">Inicio</a>
-      <span class="mx-2">/</span>
+      <span aria-hidden="true">›</span>
       <a href="/#servicios" class="text-wise-forest hover:underline">Servicios</a>
-      <span class="mx-2">/</span>
-      <span>{service.title}</span>
+      <span aria-hidden="true">›</span>
+      <span class="text-terracotta">{service.title}</span>
     </nav>
 
     <div class="grid items-center gap-8 lg:grid-cols-12">
       <div class="space-y-5 lg:col-span-7">
-        <span class="inline-flex items-center rounded-full bg-wise-bright px-3.5 py-1 font-mono text-xs font-bold text-wise-forest">
+        <span class="inline-flex items-center rounded-full bg-terracotta-soft px-3.5 py-1.5 text-xs font-bold text-terracotta">
           {service.badge} · L&apos;Escala
         </span>
 
         <h1 class="font-display text-3xl leading-tight font-extrabold tracking-tight text-wise-forest sm:text-5xl">
-          {service.title} en L&apos;Escala y alrededores
+          {service.title} en{" "}
+          <span class="font-serif-accent text-terracotta">L&apos;Escala y alrededores</span>
         </h1>
 
         <p class="text-lg leading-relaxed text-muted">
           {service.fullDesc}
         </p>
 
-        <div class="ownet-card rounded-[24px] bg-surface p-6">
+        <div class="ownet-card rounded-[28px] bg-surface p-6">
           <h2 class="font-display text-lg font-extrabold text-wise-forest">
             ¿Qué incluye este servicio?
           </h2>
@@ -98,7 +99,7 @@ const serviceSchema = {
             {
               service.tasks.map((task) => (
                 <li class="flex items-start gap-2.5 text-sm font-medium text-ink">
-                  <span class="mt-1.5 inline-block size-2 shrink-0 rounded-full bg-wise-leaf" />
+                  <span class="mt-1.5 inline-block size-2 shrink-0 rounded-full bg-terracotta" />
                   <span>{task}</span>
                 </li>
               ))
@@ -115,36 +116,38 @@ const serviceSchema = {
           </a>
           <a
             href={BUSINESS.phoneHref}
-            class="inline-flex min-h-[48px] items-center rounded-full border border-wise-forest/15 bg-surface px-5 py-3 font-mono text-sm font-semibold text-wise-forest shadow-xs"
+            class="tabular-nums inline-flex min-h-[48px] items-center rounded-full border border-border-subtle bg-surface px-5 py-3 text-sm font-bold text-wise-forest shadow-xs hover:bg-stone"
           >
             Llamar al {BUSINESS.phoneDisplay}
           </a>
         </div>
       </div>
 
-      <div class="ownet-card overflow-hidden rounded-[28px] bg-surface lg:col-span-5">
-        <img
-          src={SERVICE_META[service.id].image}
-          alt={service.title}
-          class="aspect-16/10 w-full object-cover"
-        />
-        <div class="space-y-3 p-5 sm:p-6">
+      <div class="ownet-card rounded-[28px] bg-surface p-2.5 lg:col-span-5">
+        <div class="overflow-hidden rounded-[20px]">
+          <img
+            src={SERVICE_META[service.id].image}
+            alt={service.title}
+            class="aspect-16/10 w-full object-cover"
+          />
+        </div>
+        <div class="space-y-3 p-4 sm:p-5">
           <div class="flex items-center justify-between text-xs font-semibold">
             <span class="text-muted">Modalidad</span>
             <span class="text-wise-forest">{service.frequencyLabel}</span>
           </div>
-          <div class="flex items-center justify-between border-t border-stone pt-2.5 text-xs font-semibold">
+          <div class="flex items-center justify-between border-t border-border-subtle pt-2.5 text-xs font-semibold">
             <span class="text-muted">Cobertura</span>
             <span class="text-right text-wise-forest">{service.idealFor}</span>
           </div>
-          <div class="border-t border-stone pt-2.5">
+          <div class="border-t border-border-subtle pt-2.5">
             <p class="text-xs font-bold text-wise-forest">Poblaciones disponibles:</p>
             <div class="mt-2 flex flex-wrap gap-1.5">
               {
                 eligibleZones.map((z) => (
                   <a
                     href={`/zonas/${z.slug}/`}
-                    class="rounded-full bg-stone px-2.5 py-0.5 text-[11px] font-semibold text-wise-forest hover:bg-wise-bright"
+                    class="rounded-full bg-stone px-2.5 py-1 text-[11px] font-semibold text-wise-forest transition-colors hover:bg-wise-bright"
                   >
                     {z.name.split("&")[0].trim()}
                   </a>
@@ -152,6 +155,31 @@ const serviceSchema = {
               }
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Connected 3-step horizontal bar -->
+    <div class="mt-10 grid gap-3 rounded-[28px] border border-border-subtle bg-stone/70 p-4 sm:grid-cols-3 sm:p-5">
+      <div class="flex items-start gap-3 rounded-2xl bg-surface p-4 shadow-xs">
+        <span class="tabular-nums flex size-8 shrink-0 items-center justify-center rounded-full bg-wise-forest text-xs font-bold text-wise-bright">1</span>
+        <div>
+          <p class="font-display text-sm font-extrabold text-wise-forest">Nos cuentas tu espacio</p>
+          <p class="mt-0.5 text-xs text-muted">Eliges zona, fecha orientativa y detalles en menos de un minuto.</p>
+        </div>
+      </div>
+      <div class="flex items-start gap-3 rounded-2xl bg-surface p-4 shadow-xs">
+        <span class="tabular-nums flex size-8 shrink-0 items-center justify-center rounded-full bg-terracotta text-xs font-bold text-white">2</span>
+        <div>
+          <p class="font-display text-sm font-extrabold text-wise-forest">Visita gratuita in situ</p>
+          <p class="mt-0.5 text-xs text-muted">Acordamos presupuesto cerrado o por horas sin sorpresas.</p>
+        </div>
+      </div>
+      <div class="flex items-start gap-3 rounded-2xl bg-surface p-4 shadow-xs">
+        <span class="tabular-nums flex size-8 shrink-0 items-center justify-center rounded-full bg-wise-bright text-xs font-bold text-wise-forest">3</span>
+        <div>
+          <p class="font-display text-sm font-extrabold text-wise-forest">Limpieza con material incluido</p>
+          <p class="mt-0.5 text-xs text-muted">Llevamos productos y maquinaria propios y te avisamos al acabar.</p>
         </div>
       </div>
     </div>

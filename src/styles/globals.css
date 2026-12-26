@@ -2,44 +2,55 @@
 
 @theme {
   --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Wise Brand + Botanical Organic Palette */
+  /* Ownet Brand + Warm Botanical Organic Palette (60-30-10) */
   --color-wise-bright: #9fe870;
   --color-wise-bright-hover: #8cdd59;
   --color-wise-lime: #d6ed6b;
   --color-wise-forest: #163300;
   --color-wise-forest-soft: #214408;
   --color-wise-moss: #355e4b;
-  --color-wise-leaf: #5cb338;
+  --color-wise-leaf: #2d7a36;
 
-  /* Warm Organic Canvas & Surfaces */
-  --color-canvas: #f5f3ee;
-  --color-surface: #ffffff;
-  --color-stone: #ebe8df;
-  --color-stone-deep: #dfdace;
-  --color-ink: #162114;
-  --color-muted: #4b5748;
+  /* 60% Warm Mediterranean Linen & Oatmeal Surfaces */
+  --color-canvas: #faf6f0;
+  --color-surface: #fffdf9;
+  --color-stone: #f1ebe0;
+  --color-stone-deep: #e4dbc9;
+  --color-ink: #1b2418;
+  --color-muted: #535c4f;
   --color-border-ink: #163300;
-  --color-border-subtle: #d4cfc3;
+  --color-border-subtle: #ddd3c2;
+  --color-border-field: #8b7e6a;
 
-  /* Botanical Green, Eucalyptus & Warm Limestone Accents (zero pink/coral/yellow) */
-  --color-pastel-sage: #d6ead0;
-  --color-pastel-mint: #cfe3d8;
-  --color-pastel-moss: #dce6d5;
-  --color-pastel-olive: #e1ecc4;
-  --color-pastel-stone: #e5e2d7;
-  --color-pastel-rose: #d6ead0;
-  --color-pastel-amber: #dce6d5;
-  --color-pastel-taupe: #e5e2d7;
-  --color-pastel-coral: #cfe3d8;
+  /* Warm Domestic Accents */
+  --color-terracotta: #c86d44;
+  --color-terracotta-dark: #944727;
+  --color-terracotta-soft: #f8eae1;
 
-  /* Muted Organic Terracotta-Umber Alert Tones (replaces harsh pink/neon red) */
-  --color-alert: #7c3a21;
-  --color-alert-hover: #642d18;
-  --color-alert-soft: #f2ebe4;
-  --color-alert-border: #c49a84;
+  /* Soft Botanical Tints */
+  --color-pastel-sage: #dcead2;
+  --color-pastel-mint: #d4e7dd;
+  --color-pastel-moss: #e3ebdc;
+  --color-pastel-olive: #e8f0cf;
+  --color-pastel-stone: #ebe5d8;
+  --color-pastel-rose: #f6e7dc;
+  --color-pastel-amber: #f5ebd4;
+  --color-pastel-taupe: #ebe5d8;
+  --color-pastel-coral: #f8eae1;
+
+  /* Semantic Status (always paired with icon + text) */
+  --color-alert: #9a3412;
+  --color-alert-hover: #7c2d12;
+  --color-alert-soft: #fdf2ec;
+  --color-alert-border: #dfa382;
+  --color-ok: #1e6b43;
+  --color-ok-soft: #e7f4ec;
+  --color-warn: #8a5300;
+  --color-warn-soft: #fef3dc;
 
   /* Animations */
   --animate-scroll-left: ownet-scroll-left 42s linear infinite;
@@ -50,13 +61,15 @@
   --wise-bright: #9fe870;
   --wise-lime: #d6ed6b;
   --wise-forest: #163300;
-  --canvas: #f5f3ee;
-  --stone: #ebe8df;
-  --ink: #162114;
+  --canvas: #faf6f0;
+  --stone: #f1ebe0;
+  --surface: #fffdf9;
+  --ink: #1b2418;
+  --terracotta: #c86d44;
 
   color-scheme: light;
   accent-color: #163300;
-  scrollbar-color: #163300 #ebe8df;
+  scrollbar-color: #535c4f #f1ebe0;
   scroll-behavior: smooth;
 }
 
@@ -64,6 +77,43 @@
   :root {
     scroll-behavior: auto;
   }
+}
+
+/* Cross-Document View Transitions (MPA Astro navigations) */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-old(root) {
+  animation: ownet-vt-out 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+::view-transition-new(root) {
+  animation: ownet-vt-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ownet-vt-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes ownet-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Manual pause control (WCAG 2.2.2) */
+html.ownet-motion-paused *,
+html.ownet-motion-paused *::before,
+html.ownet-motion-paused *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0.01ms !important;
 }
 
 html,
@@ -78,6 +128,7 @@ body {
   background-color: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -85,6 +136,76 @@ body {
 ::selection {
   background-color: var(--color-wise-bright);
   color: var(--color-wise-forest);
+}
+
+.font-serif-accent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scroll Progress Bar (CSS Scroll-Driven Animation) */
+.ownet-scroll-progress {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 3px;
+  z-index: 60;
+  pointer-events: none;
+  background: transparent;
+}
+
+.ownet-scroll-progress__bar {
+  block-size: 100%;
+  inline-size: 100%;
+  background: linear-gradient(90deg, #c86d44 0%, #9fe870 100%);
+  transform-origin: 0% 50%;
+  transform: scaleX(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .ownet-scroll-progress__bar {
+      animation: ownet-progress-grow linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+@keyframes ownet-progress-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Scroll entry subtle reveal for gallery/bento tiles */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .ownet-scroll-rise {
+      animation: ownet-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 36%;
+    }
+  }
+}
+
+@keyframes ownet-rise {
+  from {
+    opacity: 0.35;
+    transform: translateY(20px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* Visually hidden utility preserving accessibility tree & focus reveal */
@@ -100,33 +221,79 @@ body {
   white-space: nowrap !important;
 }
 
-/* High-contrast focus visible ring */
+/* High-contrast focus visible ring (WCAG 2.4.7) */
 :where(a:any-link, button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid #163300;
+  outline: 3px solid #163300;
   outline-offset: 2px;
 }
 
-/* Clean modern card elevation (no neo-brutalist hard borders/shadows) */
+/* Warm Soft Elevation Cards (no harsh neo-brutalist outlines) */
 .ownet-card {
-  border: 1px solid rgba(22, 51, 0, 0.1);
-  box-shadow: 0 4px 20px -2px rgba(22, 51, 0, 0.06), 0 1px 3px rgba(22, 51, 0, 0.04);
+  border: 1px solid rgba(22, 51, 0, 0.08);
+  box-shadow:
+    0 6px 24px -6px rgba(34, 42, 24, 0.07),
+    0 1px 3px rgba(34, 42, 24, 0.04);
 }
 
 .ownet-card-interactive {
-  border: 1px solid rgba(22, 51, 0, 0.1);
-  box-shadow: 0 6px 24px -4px rgba(22, 51, 0, 0.07), 0 2px 6px rgba(22, 51, 0, 0.04);
-  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+  border: 1px solid rgba(22, 51, 0, 0.08);
+  box-shadow:
+    0 8px 26px -8px rgba(34, 42, 24, 0.08),
+    0 2px 6px rgba(34, 42, 24, 0.04);
+  transition:
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ownet-card-interactive:hover {
-  border-color: rgba(22, 51, 0, 0.22);
-  box-shadow: 0 14px 34px -6px rgba(22, 51, 0, 0.12), 0 4px 10px rgba(22, 51, 0, 0.05);
+  border-color: rgba(22, 51, 0, 0.18);
+  box-shadow:
+    0 18px 38px -10px rgba(34, 42, 24, 0.13),
+    0 4px 12px rgba(34, 42, 24, 0.05);
+}
+
+/* Smooth Native <details> Accordion */
+.ownet-faq-item::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.ownet-faq-item:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ownet-faq-item::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 280ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* Gentle floating motion for hero trust pills */
+@media (prefers-reduced-motion: no-preference) {
+  .ownet-float {
+    animation: ownet-float-y 6s ease-in-out infinite;
+  }
+  .ownet-float-delay {
+    animation: ownet-float-y 6.5s ease-in-out 2s infinite;
+  }
+}
+
+@keyframes ownet-float-y {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
 }
 
 /* Accessible Brand-Consistent Native Range Slider for Before/After */
 .ba-range-input {
-  --slider-track-size: 0.375rem;
-  --slider-thumb-size: 2.75rem;
   appearance: none;
   inline-size: 100%;
   block-size: 100%;
@@ -165,10 +332,14 @@ body {
   border: 0;
 }
 
-/* Non-intrusive user-invalid validation styling */
+/* Post-interaction validation styling (:user-invalid / :user-valid) */
 .ownet-input:user-invalid {
-  border-color: #7c3a21;
-  background-color: #f2ebe4;
+  border-color: #9a3412;
+  background-color: #fdf2ec;
+}
+
+.ownet-input:user-valid {
+  border-color: #1e6b43;
 }
 
 /* Native dialog modal backdrop & entry */

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
@@ -7,18 +7,19 @@ import {
   HardHat,
   Home,
   KeyRound,
-  Sparkles,
+  PanelsTopLeft,
   Store,
 } from "lucide-react";
 import { PreviewCard } from "@/components/ui/preview-card";
 import type { PastelTone, ServiceId } from "@/data/business";
+import type { ServiceSpaceGroup } from "@/i18n/ui-strings";
 import type { ServiceTranslation } from "@/i18n/types";
 import { cn } from "@/lib/utils";
 
 gsap.registerPlugin(useGSAP);
 
 function ServiceIcon({ id }: { id: ServiceId }) {
-  const cls = "size-4 text-wise-forest";
+  const cls = "size-4";
   switch (id) {
     case "turisticos":
       return <KeyRound className={cls} aria-hidden="true" />;
@@ -29,7 +30,7 @@ function ServiceIcon({ id }: { id: ServiceId }) {
     case "fin-de-obra":
       return <HardHat className={cls} aria-hidden="true" />;
     case "cristales":
-      return <Sparkles className={cls} aria-hidden="true" />;
+      return <PanelsTopLeft className={cls} aria-hidden="true" />;
   }
 }
 
@@ -38,6 +39,7 @@ export interface ServiceCutoutCardProps {
   imageSrc: string;
   tone?: PastelTone;
   featured?: boolean;
+  spaceGroup?: ServiceSpaceGroup;
   detailHref?: string;
   previewTriggerLabel: string;
   previewHeading: string;
@@ -47,15 +49,13 @@ export interface ServiceCutoutCardProps {
 }
 
 /**
- * Editorial Full-Bleed Real Photo Service Card:
- * - Top 100%-width real photograph occupying ~35–40% of card height (`h-44 sm:h-48`)
- * - Bottom clean white content area occupying the remaining ~60–65% height
- * - Subtle hover zoom & GSAP sheen respecting prefers-reduced-motion
+ * Warm Nested-Radius Service Card (Tomo 2 U9: R_outer 28px = R_inner 18px + 10px padding)
  */
 export function ServiceCutoutCard({
   service,
   imageSrc,
   featured = false,
+  spaceGroup,
   detailHref,
   previewTriggerLabel,
   previewHeading,
@@ -65,10 +65,13 @@ export function ServiceCutoutCard({
 }: ServiceCutoutCardProps) {
   const cardRef = useRef<HTMLElement | null>(null);
   const sheenRef = useRef<HTMLDivElement | null>(null);
+  const [activeSpaceIdx, setActiveSpaceIdx] = useState(0);
+  const activeSpace = spaceGroup?.items[activeSpaceIdx] ?? spaceGroup?.items[0];
 
   const reduced = () =>
     typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.classList.contains("ownet-motion-paused"));
 
   const { contextSafe } = useGSAP({ scope: cardRef });
 
@@ -76,7 +79,7 @@ export function ServiceCutoutCard({
     if (reduced() || !sheenRef.current) return;
     gsap.fromTo(
       sheenRef.current,
-      { xPercent: -130, opacity: 0.45 },
+      { xPercent: -130, opacity: 0.4 },
       {
         xPercent: 210,
         opacity: 0,
@@ -91,10 +94,10 @@ export function ServiceCutoutCard({
     <article
       ref={cardRef}
       onPointerEnter={handleEnter}
-      className="service-bento-card ownet-card-interactive group relative flex h-full w-full flex-col overflow-hidden rounded-[24px] bg-surface transition-transform duration-300 hover:-translate-y-1"
+      className="service-bento-card ownet-card-interactive group relative flex h-full w-full flex-col overflow-hidden rounded-[28px] bg-surface p-2.5 hover:-translate-y-1"
     >
-      {/* Top 100%-Width Real Photograph (~36–40% of card height) */}
-      <div className="relative h-44 w-full shrink-0 overflow-hidden bg-stone sm:h-48">
+      {/* Nested Photo Frame */}
+      <div className="relative h-48 w-full shrink-0 overflow-hidden rounded-[18px] bg-stone sm:h-52">
         <img
           src={imageSrc}
           alt={service.title}
@@ -104,7 +107,7 @@ export function ServiceCutoutCard({
 
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/20"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/15"
         />
 
         <div
@@ -114,18 +117,18 @@ export function ServiceCutoutCard({
         />
 
         <div className="absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-wise-bright text-wise-forest shadow-sm">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-wise-forest/12 bg-surface/94 text-wise-forest shadow-sm backdrop-blur-md transition-colors duration-200 group-hover:bg-wise-forest group-hover:text-white">
             <ServiceIcon id={service.id} />
           </span>
 
-          <span className="rounded-full bg-surface/92 px-3 py-1 font-mono text-[11px] font-semibold text-wise-forest shadow-xs backdrop-blur-md">
+          <span className="rounded-full bg-surface/94 px-3 py-1 text-xs font-semibold text-wise-forest shadow-xs backdrop-blur-md">
             {service.badge}
           </span>
         </div>
       </div>
 
-      {/* Bottom Content Area (remaining ~60–64% height) */}
-      <div className="relative z-10 flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6">
+      {/* Content Area */}
+      <div className="relative z-10 flex flex-1 flex-col justify-between gap-4 p-3.5 sm:p-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-muted">
@@ -134,7 +137,7 @@ export function ServiceCutoutCard({
 
             <PreviewCard
               href="#reservar"
-              triggerClassName="rounded-full bg-stone px-2.5 py-0.5 text-[11px] font-semibold text-wise-forest hover:bg-wise-bright"
+              triggerClassName="rounded-full bg-stone px-2.5 py-0.5 text-xs font-semibold text-wise-forest hover:bg-wise-bright"
               trigger={
                 <>
                   <span>{previewTriggerLabel}</span>
@@ -164,7 +167,7 @@ export function ServiceCutoutCard({
             </PreviewCard>
           </div>
 
-          <h3 className="font-display text-lg leading-snug font-extrabold text-wise-forest sm:text-xl">
+          <h3 className="font-display text-lg leading-snug font-bold text-wise-forest sm:text-xl">
             {service.title}
           </h3>
 
@@ -172,29 +175,68 @@ export function ServiceCutoutCard({
         </div>
 
         <div className="space-y-3 pt-1">
-          <ul
-            className={cn(
-              "grid gap-1.5 text-xs font-medium text-ink/90",
-              featured ? "sm:grid-cols-2" : "grid-cols-1"
-            )}
-            role="list"
-          >
-            {service.tasks.slice(0, featured ? 4 : 2).map((task) => (
-              <li key={task} className="flex items-start gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="mt-1.5 size-1.5 shrink-0 rounded-full bg-wise-leaf"
-                />
-                <span className="line-clamp-1">{task}</span>
-              </li>
-            ))}
-          </ul>
+          {spaceGroup && activeSpace ? (
+            <div className="rounded-2xl bg-stone/75 p-2.5 sm:p-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-0.5 text-[10px] font-bold tracking-wide text-wise-forest/70 uppercase">
+                  {spaceGroup.label}:
+                </span>
+                <div
+                  role="tablist"
+                  aria-label={`${spaceGroup.label}: ${service.title}`}
+                  className="flex flex-wrap items-center gap-1"
+                >
+                  {spaceGroup.items.map((item, idx) => {
+                    const isActive = idx === activeSpaceIdx;
+                    return (
+                      <button
+                        key={item.tab}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setActiveSpaceIdx(idx)}
+                        className={cn(
+                          "cursor-pointer rounded-full px-2.5 py-1 text-[11px] leading-none font-bold transition-colors",
+                          isActive
+                            ? "bg-wise-forest text-wise-bright shadow-2xs"
+                            : "bg-surface text-wise-forest/85 hover:bg-wise-bright/45"
+                        )}
+                      >
+                        {item.tab}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="mt-2 min-h-[2.4em] text-xs leading-snug font-medium text-ink/90">
+                {activeSpace.note}
+              </p>
+            </div>
+          ) : (
+            <ul
+              className={cn(
+                "grid gap-1.5 text-xs font-medium text-ink/90",
+                featured ? "sm:grid-cols-2" : "grid-cols-1"
+              )}
+              role="list"
+            >
+              {service.tasks.slice(0, featured ? 4 : 2).map((task) => (
+                <li key={task} className="flex items-start gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="mt-1.5 size-1.5 shrink-0 rounded-full bg-wise-leaf"
+                  />
+                  <span className="line-clamp-1">{task}</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <div className="flex items-center justify-between gap-2 border-t border-stone pt-3">
             <a
               href="#reservar"
               onClick={() => onSelectForBooking?.(service.id)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-wise-bright px-4 py-2 text-xs font-bold text-wise-forest transition-colors hover:bg-wise-bright-hover"
+              className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full bg-wise-bright px-4.5 py-2 text-xs font-bold text-wise-forest transition-colors hover:bg-wise-bright-hover"
             >
               <span>{bookServiceCta}</span>
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -204,7 +246,7 @@ export function ServiceCutoutCard({
               <a
                 href={detailHref}
                 aria-label={`${viewDetailLabel}: ${service.title}`}
-                className="inline-flex size-8 items-center justify-center rounded-full bg-stone text-wise-forest transition-colors hover:bg-wise-forest hover:text-wise-bright"
+                className="inline-flex size-10 items-center justify-center rounded-full bg-stone text-wise-forest transition-colors hover:bg-wise-forest hover:text-wise-bright"
               >
                 <ArrowUpRight className="size-4" aria-hidden="true" />
               </a>

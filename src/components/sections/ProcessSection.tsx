@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { ArrowUpRight, CheckCircle2, ClipboardCheck } from "lucide-react";
+import { getUiStrings } from "@/i18n/ui-strings";
 import type { Dictionary } from "@/i18n/types";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +59,7 @@ export function ProcessSection({ dict }: { dict: Dictionary }) {
   );
 
   const { valueCard } = dict.processSection;
+  const ui = getUiStrings(dict.locale);
 
   return (
     <section
@@ -196,7 +198,7 @@ export function ProcessSection({ dict }: { dict: Dictionary }) {
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-xs font-bold text-wise-bright">
-                    STEP {stepItem.step}
+                    {ui.processStepPrefix} {stepItem.step}
                   </span>
                   <span className="rounded-full bg-wise-bright px-2.5 py-0.5 font-mono text-[11px] font-bold text-wise-forest">
                     {stepItem.statusPill}

@@ -12,8 +12,8 @@ export const BUSINESS = {
   openingHoursSchema: "Mo-Sa 09:00-18:00",
   instagramUrl:
     (import.meta.env.PUBLIC_INSTAGRAM_URL as string | undefined) ||
-    "https://www.instagram.com/ownet.es/",
-  instagramHandle: "@ownet.es",
+    "https://www.instagram.com/ownetoff/",
+  instagramHandle: "@ownetoff",
   googleMapsUrl:
     "https://www.google.com/maps/place/Ownet+servicios+de+limpieza+%2F+Ownet+serveis+de+neteja+a+l'Empord%C3%A0/@42.1143201,3.1430011,17z/data=!4m8!3m7!1s0x12ba592bc60f1529:0x547e73eb1a109402!8m2!3d42.1143201!4d3.1430011!9m1!1b1",
   hq: {

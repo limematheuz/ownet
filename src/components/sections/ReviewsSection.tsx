@@ -105,12 +105,12 @@ export function ReviewsSection({ dict }: { dict: Dictionary }) {
   return (
     <section
       id="opiniones"
-      className="border-t border-wise-forest/10 bg-stone/50 py-12 sm:py-16"
+      className="border-t border-border-subtle bg-stone/65 py-16 sm:py-22"
     >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-wise-bright px-3 py-1 font-mono text-xs font-bold text-wise-forest">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-wise-bright/50 px-3.5 py-1.5 text-xs font-bold text-wise-forest">
               <Star
                 className="size-3.5 fill-wise-forest text-wise-forest"
                 aria-hidden="true"

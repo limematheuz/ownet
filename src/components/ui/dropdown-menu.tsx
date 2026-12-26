@@ -48,7 +48,7 @@ export function DropdownMenuContent({
           className={cn(
             "min-w-[12rem] overflow-hidden rounded-2xl border p-1.5 shadow-xl outline-none",
             variant === "forest"
-              ? "border-white/18 bg-[#163300]/94 text-white backdrop-blur-xl"
+              ? "rounded-3xl border-white/22 bg-[#163300]/72 text-white shadow-[0_14px_38px_rgba(15,32,4,0.22)] backdrop-blur-2xl backdrop-saturate-180"
               : "border-wise-forest/15 bg-surface text-ink",
             className
           )}

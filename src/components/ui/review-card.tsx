@@ -1,13 +1,13 @@
-import { BadgeCheck, MapPin, Sparkles, Star } from "lucide-react";
+import { BadgeCheck, CheckCircle2, MapPin, Star } from "lucide-react";
 import type { ClientReviewItem } from "@/i18n/types";
 import { cn } from "@/lib/utils";
 
 const avatarPastels = [
   "bg-[#D6EAD0]",
-  "bg-[#CFE3D8]",
+  "bg-[#f8eae1]",
   "bg-[#E1ECC4]",
-  "bg-[#E5E2D7]",
-  "bg-[#DCE6D5]",
+  "bg-[#f1ebe0]",
+  "bg-[#d4e7dd]",
   "bg-wise-bright/45",
 ] as const;
 
@@ -63,11 +63,11 @@ export function VerifiedReviewCard({
   return (
     <article
       className={cn(
-        "ownet-card flex w-[300px] shrink-0 snap-start flex-col justify-between gap-3 overflow-hidden rounded-[20px] bg-surface p-4 sm:w-[350px]",
+        "ownet-card flex w-[300px] shrink-0 snap-start flex-col justify-between gap-3 overflow-hidden rounded-[24px] bg-surface p-5 sm:w-[354px]",
         className
       )}
     >
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {/* Author Header with guaranteed interior star containment */}
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -103,7 +103,7 @@ export function VerifiedReviewCard({
 
           {/* Stars strictly contained inside parent */}
           <div
-            className="flex shrink-0 items-center gap-0.5 rounded-full bg-wise-bright/30 px-2 py-1"
+            className="flex shrink-0 items-center gap-0.5 rounded-full bg-wise-bright/35 px-2 py-1"
             aria-label={`${ratingValue} / 5`}
           >
             {Array.from({ length: 5 }).map((_, i) => (
@@ -130,10 +130,10 @@ export function VerifiedReviewCard({
       </div>
 
       {/* Footer */}
-      <div className="space-y-2 border-t border-stone pt-2.5">
+      <div className="space-y-2 border-t border-border-subtle pt-3">
         {review.highlight && (
-          <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-wise-lime/40 px-2.5 py-1 text-[11px] font-semibold text-wise-forest">
-            <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-wise-lime/45 px-2.5 py-1 text-[11px] font-semibold text-wise-forest">
+            <CheckCircle2 className="size-3 shrink-0 text-wise-leaf" aria-hidden="true" />
             <span className="truncate">{review.highlight}</span>
           </div>
         )}

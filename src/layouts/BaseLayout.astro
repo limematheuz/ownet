@@ -5,6 +5,7 @@ import { IntroSplash } from "@/components/sections/IntroSplash";
 import { Navbar } from "@/components/sections/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { FloatingDock } from "@/components/ui/dock";
+import { StatusFeedbackBar } from "@/components/ui/status-feedback";
 import type { Dictionary, Locale } from "@/i18n";
 
 interface Props {
@@ -58,6 +59,8 @@ const {
     >
       {dict.nav.skipToContent}
     </a>
+
+    <StatusFeedbackBar client:idle locale={locale} homePrefix={homePrefix} />
 
     {showIntro && <IntroSplash client:load copy={dict.intro} />}
 

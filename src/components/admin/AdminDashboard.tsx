@@ -9,6 +9,7 @@ import {
   EyeOff,
   ImagePlus,
   KeyRound,
+  Layers,
   LogOut,
   MessageSquare,
   MoveHorizontal,
@@ -16,7 +17,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Sparkles,
   Star,
   Trash2,
   Upload,
@@ -856,11 +856,16 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
     return (
       <section className="mx-auto flex min-h-[calc(100svh-120px)] max-w-md items-center px-4 py-12">
         <div className="ownet-card w-full rounded-[28px] bg-surface p-7 sm:p-8">
-          <div className="flex flex-col items-start gap-4">
+          <div className="flex flex-col items-start gap-3">
             <OwnetLogo variant="horizontal" tone="forest" />
-            <h1 className="font-display text-2xl font-extrabold text-wise-forest">
-              Panel Ownet
-            </h1>
+            <div>
+              <h1 className="font-display text-2xl font-extrabold text-wise-forest">
+                Panel Ownet
+              </h1>
+              <p className="mt-1 text-xs font-medium text-muted">
+                Gestión de galería WebP, comparativas y reseñas
+              </p>
+            </div>
           </div>
 
           <form onSubmit={handleLogin} className="mt-6 space-y-4">
@@ -953,7 +958,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
       badge: pendingCount > 0 ? pendingCount : undefined,
       icon: MessageSquare,
     },
-    { id: "brand", label: "Logos SVG", count: BRAND_SVG_ASSETS.length, icon: Sparkles },
+    { id: "brand", label: "Logos SVG", count: BRAND_SVG_ASSETS.length, icon: Layers },
     { id: "profile", label: "Perfil", icon: UserCog },
   ];
 
@@ -1164,7 +1169,7 @@ export function AdminDashboard({ dict }: { dict: Dictionary }) {
                     type="file"
                     accept="image/*"
                     multiple
-                    className="visually-hidden"
+                    className="sr-only"
                     onChange={(e) => {
                       if (e.target.files) processFiles(e.target.files);
                       e.target.value = "";

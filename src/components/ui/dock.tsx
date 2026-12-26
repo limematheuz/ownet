@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   CalendarCheck2,
   Camera,
@@ -6,9 +5,9 @@ import {
   ClipboardList,
   HelpCircle,
   Home,
+  LayoutGrid,
   Lock,
   MapPin,
-  Sparkles,
   SplitSquareHorizontal,
   Star,
 } from "lucide-react";
@@ -19,14 +18,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useActiveSection } from "@/lib/use-active-section";
 import { LOCALE_META, LOCALES, type Dictionary, type Locale } from "@/i18n";
+import { getUiStrings } from "@/i18n/ui-strings";
 import { cn } from "@/lib/utils";
 
 /**
- * Compact Mobile & Tablet Only Floating Bottom Dock (`lg:hidden`):
- * - 3 primary links (`Inicio`, `Servicios`, `Resultados`)
- * - 1 upward `Más ▴` shadcn `DropdownMenu` containing secondary links + languages + Panel Admin
- * - 1 `Reservar` lime CTA
+ * Mobile & Tablet Bottom-Only Rounded-Full Glass Dock (`lg:hidden`):
+ * - Strictly icon on top + label below so all 5 controls fit cleanly on narrow widths.
+ * - Matches desktop translucent glass background, crisp white active pill, and never-white CTA.
  */
 export function FloatingDock({
   labels,
@@ -37,38 +37,8 @@ export function FloatingDock({
   locale?: Locale;
   homePrefix?: string;
 }) {
-  const [active, setActive] = useState<string>("top");
-
-  useEffect(() => {
-    const sectionIds = [
-      "top",
-      "servicios",
-      "antes-despues",
-      "galeria",
-      "como-trabajamos",
-      "zonas",
-      "opiniones",
-      "faq",
-      "reservar",
-    ];
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setActive(entry.target.id);
-          }
-        }
-      },
-      { rootMargin: "-30% 0px -54% 0px", threshold: 0.05 }
-    );
-
-    for (const id of sectionIds) {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    }
-
-    return () => observer.disconnect();
-  }, []);
+  const ui = getUiStrings(locale);
+  const active = useActiveSection();
 
   const primaryItems = [
     { id: "top", href: `${homePrefix}#top`, label: labels.home, icon: Home },
@@ -76,7 +46,7 @@ export function FloatingDock({
       id: "servicios",
       href: `${homePrefix}#servicios`,
       label: labels.services,
-      icon: Sparkles,
+      icon: LayoutGrid,
     },
     {
       id: "antes-despues",
@@ -124,8 +94,8 @@ export function FloatingDock({
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 lg:hidden">
       <nav
-        aria-label="Navegación rápida móvil"
-        className="pointer-events-auto relative flex w-full max-w-[480px] items-center justify-between gap-1 rounded-[22px] border border-white/18 bg-[#163300]/78 p-1.5 text-white shadow-[0_14px_38px_rgba(22,51,0,0.28)] backdrop-blur-xl backdrop-saturate-150"
+        aria-label={ui.nav.mobileNavAria}
+        className="pointer-events-auto relative flex w-full max-w-[460px] items-center justify-between gap-1 rounded-full border border-white/24 bg-[#163300]/72 px-2 py-1.5 text-white shadow-[0_16px_40px_rgba(12,26,4,0.28)] backdrop-blur-2xl backdrop-saturate-180"
       >
         {primaryItems.map((item) => {
           const Icon = item.icon;
@@ -136,32 +106,26 @@ export function FloatingDock({
               href={item.href}
               aria-current={isActive ? "location" : undefined}
               className={cn(
-                "relative flex min-h-[46px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[16px] px-1.5 pt-1.5 pb-2 text-[10px] font-semibold transition-all duration-200 sm:flex-row sm:gap-1.5 sm:px-2.5 sm:text-xs",
+                "flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[10px] leading-none font-semibold transition-all duration-200",
                 isActive
-                  ? "bg-wise-bright/18 text-wise-bright ring-1 ring-inset ring-wise-bright/30"
-                  : "text-white/85 hover:bg-white/10 hover:text-white"
+                  ? "bg-white text-wise-forest shadow-sm"
+                  : "text-white/92 hover:bg-white/18 hover:text-wise-lime"
               )}
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
-              <span className="whitespace-nowrap">{item.label}</span>
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-1 left-1/2 h-[2.5px] w-3.5 -translate-x-1/2 rounded-full bg-wise-bright shadow-[0_0_8px_1.5px_rgba(159,232,112,0.85)]"
-                />
-              )}
+              <span className="truncate whitespace-nowrap">{item.label}</span>
             </a>
           );
         })}
 
-        {/* Unified "Más" Upward Shadcn DropdownMenu */}
+        {/* Unified "Más" Upward DropdownMenu */}
         <DropdownMenu>
           <DropdownMenuTrigger
             className={cn(
-              "group relative flex min-h-[46px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[16px] px-1.5 pt-1.5 pb-2 text-[10px] font-semibold transition-all duration-200 sm:flex-row sm:gap-1.5 sm:px-2.5 sm:text-xs",
+              "group flex min-h-[48px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[10px] leading-none font-semibold transition-all duration-200",
               isSecondaryActive
-                ? "bg-wise-bright/18 text-wise-bright ring-1 ring-inset ring-wise-bright/30"
-                : "text-white/85 hover:bg-white/10 hover:text-white data-[popup-open]:bg-wise-bright/18 data-[popup-open]:text-wise-bright"
+                ? "bg-white text-wise-forest shadow-sm"
+                : "text-white/92 hover:bg-white/18 hover:text-wise-lime data-[popup-open]:bg-white/18 data-[popup-open]:text-wise-lime"
             )}
           >
             <ChevronUp
@@ -169,12 +133,6 @@ export function FloatingDock({
               aria-hidden="true"
             />
             <span className="whitespace-nowrap">{labels.more}</span>
-            {isSecondaryActive && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-1 left-1/2 h-[2.5px] w-3.5 -translate-x-1/2 rounded-full bg-wise-bright shadow-[0_0_8px_1.5px_rgba(159,232,112,0.85)]"
-              />
-            )}
           </DropdownMenuTrigger>
 
           <DropdownMenuContent
@@ -194,8 +152,8 @@ export function FloatingDock({
                   className={cn(
                     "py-2.5",
                     isActive
-                      ? "bg-wise-bright text-wise-forest data-[highlighted]:bg-wise-bright"
-                      : "text-white/90 data-[highlighted]:bg-white/12 data-[highlighted]:text-wise-bright"
+                      ? "bg-white text-wise-forest data-[highlighted]:bg-white"
+                      : "text-white/92 data-[highlighted]:bg-white/18 data-[highlighted]:text-wise-lime"
                   )}
                 >
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -217,7 +175,7 @@ export function FloatingDock({
                     href={meta.path}
                     hrefLang={meta.hreflang}
                     className={cn(
-                      "flex-1 rounded-lg py-1.5 text-center font-mono text-[10px] font-bold uppercase transition-colors",
+                      "flex-1 rounded-lg py-1.5 text-center text-[10px] font-bold uppercase transition-colors",
                       isCurrent
                         ? "bg-wise-bright text-wise-forest"
                         : "bg-white/10 text-white/85 hover:bg-white/20"
@@ -229,24 +187,21 @@ export function FloatingDock({
               })}
             </div>
 
-            <DropdownMenuSeparator className="bg-white/14" />
+            <DropdownMenuSeparator className="bg-white/18" />
 
             <DropdownMenuLinkItem
               href="/admin/"
-              className="py-2.5 font-bold text-wise-bright data-[highlighted]:bg-wise-bright data-[highlighted]:text-wise-forest"
+              className="py-2.5 font-bold text-wise-bright data-[highlighted]:bg-white/18 data-[highlighted]:text-wise-lime"
             >
               <Lock className="size-4 shrink-0" aria-hidden="true" />
-              <span>Panel Admin</span>
+              <span>{ui.footer.adminBtn}</span>
             </DropdownMenuLinkItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
         <a
           href={`${homePrefix}#reservar`}
-          className={cn(
-            "flex min-h-[46px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-[16px] bg-wise-bright px-3 py-1.5 text-[10px] font-bold text-wise-forest shadow-sm transition-colors hover:bg-wise-lime sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs",
-            active === "reservar" && "ring-2 ring-white/75"
-          )}
+          className="flex min-h-[48px] shrink-0 flex-col items-center justify-center gap-1 rounded-full bg-wise-bright px-3.5 py-1.5 text-[10px] leading-none font-bold text-wise-forest shadow-sm transition-colors duration-200 hover:bg-wise-bright-hover"
         >
           <CalendarCheck2 className="size-4 shrink-0" aria-hidden="true" />
           <span className="whitespace-nowrap">{labels.book}</span>

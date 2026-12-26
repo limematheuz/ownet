@@ -2,11 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   MapPin,
   MessageSquarePlus,
-  Pause,
-  Play,
   Star,
 } from "lucide-react";
 import { VerifiedReviewCard } from "@/components/ui/review-card";
@@ -16,15 +13,13 @@ const wrapPos = (val: number, period: number) =>
   period > 0 ? ((val % period) + period) % period : 0;
 
 /**
- * Dual-Row Continuously Animated Infinite Reviews Marquee + Manual Arrow Controls:
+ * Dual-Row Continuously Animated Infinite Reviews Marquee + Lateral Arrow Controls:
  * - Two counter-scrolling rows powered by sub-pixel requestAnimationFrame with seamless loop wrap
- * - Working Left (`<`) / Right (`>`) arrow buttons triggering smooth eased glides
- * - Pause/Play toggle + auto-pause on hover/focus + respects prefers-reduced-motion
+ * - Working Left (`<`) / Right (`>`) lateral arrow buttons triggering smooth eased glides
+ * - Auto-pauses on hover/focus + respects prefers-reduced-motion
  */
 export function InfiniteReviewGrid({
   items,
-  pauseLabel,
-  playLabel,
   onAddReview,
   addReviewLabel = "Añadir reseña",
   googleMapsUrl,
@@ -32,15 +27,14 @@ export function InfiniteReviewGrid({
   addReviewPrompt,
 }: {
   items: readonly ClientReviewItem[];
-  pauseLabel: string;
-  playLabel: string;
+  pauseLabel?: string;
+  playLabel?: string;
   onAddReview?: () => void;
   addReviewLabel?: string;
   googleMapsUrl?: string;
   googleMapsCta?: string;
   addReviewPrompt?: string;
 }) {
-  const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const rowARef = useRef<HTMLDivElement | null>(null);
   const rowBRef = useRef<HTMLDivElement | null>(null);
@@ -66,7 +60,7 @@ export function InfiniteReviewGrid({
   }, [safeItems.length]);
 
   useEffect(() => {
-    if (safeItems.length < 2 || paused || hovered) return;
+    if (safeItems.length < 2 || hovered) return;
     if (
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -107,7 +101,7 @@ export function InfiniteReviewGrid({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [safeItems.length, paused, hovered]);
+  }, [safeItems.length, hovered]);
 
   useEffect(() => {
     return () => {
@@ -173,7 +167,7 @@ export function InfiniteReviewGrid({
               className="size-4 fill-wise-forest text-wise-forest"
             />
           ))}
-          <span className="ml-1.5 font-mono text-xs font-bold">5.0 · Google Maps</span>
+          <span className="ml-1.5 text-xs font-bold">5.0 · Google Maps</span>
         </div>
 
         <div className="space-y-2">
@@ -208,7 +202,7 @@ export function InfiniteReviewGrid({
               href={googleMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-wise-forest/15 bg-stone px-5 py-2.5 text-sm font-bold text-wise-forest transition-colors hover:bg-stone-deep"
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-border-subtle bg-stone px-5 py-2.5 text-sm font-bold text-wise-forest transition-colors hover:bg-stone-deep"
             >
               <span>{googleMapsCta}</span>
               <ExternalLink className="size-4" aria-hidden="true" />
@@ -227,87 +221,59 @@ export function InfiniteReviewGrid({
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
     >
-      {/* Top Controls Bar: Google Link + Arrows + Pause/Play */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          {googleMapsUrl && (
-            <a
-              href={googleMapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-wise-forest/15 bg-surface px-4 py-2 text-xs font-bold text-wise-forest shadow-xs transition-colors hover:bg-stone"
-            >
-              <span>{googleMapsCta}</span>
-              <ExternalLink className="size-3.5" aria-hidden="true" />
-            </a>
-          )}
-        </div>
-
+      {/* Dual Rows with Lateral Previous / Next Arrow Controls */}
+      <div className="relative">
         {safeItems.length >= 2 && (
-          <div className="flex items-center gap-2">
+          <>
             <button
               type="button"
               onClick={() => nudgeRows(-1)}
               aria-label="Reseña anterior"
-              className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-wise-forest/15 bg-surface text-wise-forest shadow-xs transition-colors hover:bg-wise-bright"
+              className="absolute top-1/2 left-1 z-10 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-surface text-wise-forest shadow-md transition-colors hover:bg-wise-bright sm:left-0 sm:-translate-x-1/2"
             >
-              <ChevronLeft className="size-4" aria-hidden="true" />
+              <ChevronLeft className="size-5" aria-hidden="true" />
             </button>
 
             <button
               type="button"
               onClick={() => nudgeRows(1)}
               aria-label="Siguiente reseña"
-              className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-wise-forest/15 bg-surface text-wise-forest shadow-xs transition-colors hover:bg-wise-bright"
+              className="absolute top-1/2 right-1 z-10 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-surface text-wise-forest shadow-md transition-colors hover:bg-wise-bright sm:right-0 sm:translate-x-1/2"
             >
-              <ChevronRight className="size-4" aria-hidden="true" />
+              <ChevronRight className="size-5" aria-hidden="true" />
             </button>
-
-            <button
-              type="button"
-              onClick={() => setPaused((p) => !p)}
-              aria-label={paused ? playLabel : pauseLabel}
-              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-wise-forest/15 bg-surface px-3.5 py-1.5 font-mono text-xs font-semibold text-wise-forest shadow-xs transition-colors hover:bg-wise-bright/50"
-            >
-              {paused ? (
-                <Play className="size-3.5" aria-hidden="true" />
-              ) : (
-                <Pause className="size-3.5" aria-hidden="true" />
-              )}
-              <span className="hidden sm:inline">
-                {paused ? playLabel : pauseLabel}
-              </span>
-            </button>
-          </div>
+          </>
         )}
-      </div>
 
-      {/* Row 1 — glides continuously left, nudgeable with arrows */}
-      <div
-        ref={rowARef}
-        className="flex gap-4 overflow-x-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {[...rowA, ...rowA].map((review, idx) => (
-          <VerifiedReviewCard
-            key={`ra-${review.id ?? review.name}-${idx}`}
-            review={review}
-            index={idx}
-          />
-        ))}
-      </div>
+        <div className="space-y-3.5">
+          {/* Row 1 — glides continuously left, nudgeable with lateral arrows */}
+          <div
+            ref={rowARef}
+            className="flex gap-4 overflow-x-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {[...rowA, ...rowA].map((review, idx) => (
+              <VerifiedReviewCard
+                key={`ra-${review.id ?? review.name}-${idx}`}
+                review={review}
+                index={idx}
+              />
+            ))}
+          </div>
 
-      {/* Row 2 — glides continuously right, nudgeable with arrows */}
-      <div
-        ref={rowBRef}
-        className="flex gap-4 overflow-x-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {[...rowB, ...rowB].map((review, idx) => (
-          <VerifiedReviewCard
-            key={`rb-${review.id ?? review.name}-${idx}`}
-            review={review}
-            index={idx + 2}
-          />
-        ))}
+          {/* Row 2 — glides continuously right, nudgeable with lateral arrows */}
+          <div
+            ref={rowBRef}
+            className="flex gap-4 overflow-x-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {[...rowB, ...rowB].map((review, idx) => (
+              <VerifiedReviewCard
+                key={`rb-${review.id ?? review.name}-${idx}`}
+                review={review}
+                index={idx + 2}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
